@@ -528,24 +528,33 @@ export const TabRecency_ = {
   onWndChange_: blank_
 };
 let lastSaveRecencyTime = 0
+const pendingContentScriptRepairs: { [tabId: number]: boolean } = Object.create(null)
+
+const repairMissingContentScripts = (tabId: number): void => {
+  if (!Build.MV3 || !OnChrome || framesForTab_.has(tabId) || pendingContentScriptRepairs[tabId]) { return }
+  pendingContentScriptRepairs[tabId] = true
+  setTimeout((): void => {
+    if (framesForTab_.has(tabId)) { delete pendingContentScriptRepairs[tabId]; return }
+    tabsGet(tabId, (tab): void => {
+      delete pendingContentScriptRepairs[tabId]
+      if (tab && tab.active && tab.status === "complete"
+          && (tab.url?.startsWith("https:") || tab.url?.startsWith("http:"))
+          && !framesForTab_.has(tabId)) {
+        runContentScriptsOn_(tabId)
+      }
+      return runtimeError_()
+    })
+  }, 1500)
+}
+
+Build.MV3 && OnChrome && Tabs_.onUpdated.addListener((tabId, changeInfo, tab): void => {
+  changeInfo.status === "complete" && tab.active && repairMissingContentScripts(tabId)
+})
 
   function onTabActivated(info: chrome.tabs.TabActiveInfo): void {
     const tabId = info.tabId, frames = framesForTab_.get(tabId)
     if (frames && frames.flags_ & Frames.Flags.ResReleased) { refreshPorts_(frames, 0) }
-    if (Build.MV3 && OnChrome && !frames) {
-      // A restored page may have loaded before Chrome injected our content scripts.
-      // Give a normal connection time to arrive before repairing the active tab.
-      setTimeout((): void => {
-        framesForTab_.has(tabId) || tabsGet(tabId, (tab): void => {
-          if (tab && tab.active && tab.status === "complete"
-              && (tab.url?.startsWith("https:") || tab.url?.startsWith("http:"))
-              && !framesForTab_.has(tabId)) {
-            runContentScriptsOn_(tabId)
-          }
-          return runtimeError_()
-        })
-      }, 1500)
-    }
+    repairMissingContentScripts(tabId)
     resetInnerKeepAliveTick_()
     if (info.windowId !== curWndId_) {
       Windows_.get(info.windowId, maybeOnBgWndActiveTabChange)
