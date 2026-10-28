@@ -8,7 +8,7 @@ import {
 import * as BgUtils_ from "./utils"
 import {
   Tabs_, Windows_, browser_, tabsGet, getCurWnd, getTabUrl, runtimeError_, browserSessions_, getCurTab, selectTab,
-  selectWndIfNeed, executeScript_
+  selectWndIfNeed, executeScript_, runContentScriptsOn_
 } from "./browser"
 import { hostRe_, removeComposedScheme_ } from "./normalize_urls"
 import { prepareReParsingPrefix_ } from "./parse_urls"
@@ -532,6 +532,20 @@ let lastSaveRecencyTime = 0
   function onTabActivated(info: chrome.tabs.TabActiveInfo): void {
     const tabId = info.tabId, frames = framesForTab_.get(tabId)
     if (frames && frames.flags_ & Frames.Flags.ResReleased) { refreshPorts_(frames, 0) }
+    if (Build.MV3 && OnChrome && !frames) {
+      // A restored page may have loaded before Chrome injected our content scripts.
+      // Give a normal connection time to arrive before repairing the active tab.
+      setTimeout((): void => {
+        framesForTab_.has(tabId) || tabsGet(tabId, (tab): void => {
+          if (tab && tab.active && tab.status === "complete"
+              && (tab.url?.startsWith("https:") || tab.url?.startsWith("http:"))
+              && !framesForTab_.has(tabId)) {
+            runContentScriptsOn_(tabId)
+          }
+          return runtimeError_()
+        })
+      }, 1500)
+    }
     resetInnerKeepAliveTick_()
     if (info.windowId !== curWndId_) {
       Windows_.get(info.windowId, maybeOnBgWndActiveTabChange)
