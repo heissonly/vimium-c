@@ -7,8 +7,8 @@ import {
 import * as BgUtils_ from "./utils"
 import {
   PopWindow, InfoToCreateMultiTab, getGroupId, selectTab, tabsUpdate, isRefusingIncognito_,
-  selectFrom, selectWnd, getCurTab, runtimeError_, getTabUrl, getCurWnd, Window, Tabs_, tabsGet,
-  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_, executeScript_
+  selectFrom, selectWnd, getCurTab, runtimeError_, getTabUrl, getCurWnd, Window, Tabs_,
+  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_
 } from "./browser"
 import {
   convertToUrl_, createSearchUrl_, hasUsedKeyword_, lastUrlType_, quotedStringRe_, reformatURL_, resetLastUrlType_
@@ -25,7 +25,6 @@ import {
 import { Marks_ } from "./tools"
 import { parseSedOptions_ } from "./clipboard"
 import { findLastVisibleWindow_ } from "./filter_tabs"
-import { showVomnibar } from "./frame_commands"
 import C = kBgCmd
 
 type ShowPageData = [string, typeof shownHash_, number]
@@ -163,58 +162,8 @@ const onEvalUrl_ = (workType: Urls.WorkType, options: KnownOptions<C.openUrl>, t
   }
 }
 
-const focusSearchWhenReady = (tabId: number): void => {
-  const until = Date.now() + 10000
-  const waitForTab = (): void => {
-    tabsGet(tabId, (tab): void => {
-      if (!tab || !tab.active) { return runtimeError_() }
-      if (tab.status !== "complete") {
-        Date.now() < until && setTimeout(waitForTab, 150)
-        return runtimeError_()
-      }
-      executeScript_(tabId, 0, null, (): void => {
-        const doc = (globalThis as typeof globalThis & { document: Document }).document
-        const selectors = [
-          'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
-          'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
-          'input[name="q"]', 'input[name="filter_name"]',
-          'input[placeholder*="search" i]', 'input[aria-label*="search" i]',
-          'input[placeholder*="kitap adı" i]', 'input[aria-label*="kitap adı" i]'
-        ]
-        const started = Date.now()
-        const timer = setInterval((): void => {
-          const active = doc.activeElement
-          if (Date.now() - started > 10000 || !doc.hasFocus()
-              || active && active !== doc.body && active !== doc.documentElement && active.matches
-                && active.matches('input, textarea, [contenteditable="true"]')) {
-            clearInterval(timer)
-            return
-          }
-          for (const selector of selectors) {
-            const candidates = doc.querySelectorAll(selector) as NodeListOf<HTMLInputElement>
-            for (let i = 0; i < candidates.length; i++) {
-              const el = candidates[i]
-              if (!el.disabled && !el.readOnly && el.getClientRects().length
-                  && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
-                el.focus({ preventScroll: true })
-                if (doc.activeElement === el) { clearInterval(timer) }
-                return
-              }
-            }
-          }
-        }, 150)
-      })
-      return runtimeError_()
-    })
-  }
-  waitForTab()
-}
-
 const runNextIf = (succeed: boolean | Tab | Window | undefined, options: OpenUrlOptions | Req.FallbackOptions
     , result?: Pick<Tab, "id"> | null | false): void => {
-  if (succeed && (options as OpenUrlOptions).focusSearch && result && typeof result === "object") {
-    focusSearchWhenReady(result.id)
-  }
   succeed ? runNextOnTabLoaded(options, result) : runNextCmdBy(0, options as OpenUrlOptions & Req.FallbackOptions)
 }
 
@@ -854,13 +803,6 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
         + (request.t === "last-window" ? ReuseType.OFFSET_LAST_WINDOW : 0)
   opts.reuse = reuse
   opts.window = o2.w
-  if (isWeb && url && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
-      && rawKeyword && searchEngines_.map.has(rawKeyword)) {
-    set_cRepeat(1)
-    replaceCmdOptions<C.showVomnibar>({ query: url.trim(), keyword: rawKeyword, engines: "search", newtab: true })
-    showVomnibar()
-    return
-  }
   if (url || !isWeb) {
     if (url[0] === ":" && !isWeb && (<RegExpOne> /^:[bhtwWBHdso]\s/).test(url)) {
       url = request.u = url.slice(2).trim()
@@ -902,24 +844,12 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     opts.url_f = url
   } else {
     if (!request.c) {
-      const pattern = rawKeyword && searchEngines_.map.get(rawKeyword)
-      const home = pattern && (pattern.blank_ || (!pattern.url_.includes("%s") ? pattern.url_ : ""))
-      if (request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false && home) {
-        // An empty selection can open this search engine's home page without showing Vomnibar.
-        opts.url_f = home
-        opts.opener = isWeb ? o2.o !== false : vomnibarBgOptions_.actions.includes("opener")
-        if (home.startsWith("https:") || home.startsWith("http:")) {
-          opts.focusSearch = true
-        }
-      } else {
-        set_cPort(port || findCPort(null)!)
-        runNextCmdBy(0, opts) || showHUD("", kTip.noUrlCopied)
-        return
-      }
-    } else {
-      opts.copied = request.c, opts.keyword = rawKeyword, opts.testUrl = o2.t
-      opts.sed = sed
+      set_cPort(port || findCPort(null)!)
+      runNextCmdBy(0, opts) || showHUD("", kTip.noUrlCopied)
+      return
     }
+    opts.copied = request.c, opts.keyword = rawKeyword, opts.testUrl = o2.t
+    opts.sed = sed
   }
   set_cRepeat(1)
   replaceCmdOptions(opts)
