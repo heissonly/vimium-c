@@ -2,7 +2,7 @@ import {
   framesForTab_, cPort, cRepeat, get_cOptions, set_cOptions, set_cPort, set_cRepeat, set_cEnv, runOneMapping_,
   lastWndId_, curIncognito_, curTabId_, curWndId_, recencyForTab_, vomnibarBgOptions_, OnFirefox, OnChrome, OnEdge,
   CurCVer_, IsEdg_, paste_, substitute_, newTabUrls_, os_, CONST_, shownHash_, set_shownHash_, newTabUrl_f,
-  innerClipboard_, settingsCache_, CurFFVer_
+  innerClipboard_, settingsCache_, CurFFVer_, searchEngines_
 } from "./store"
 import * as BgUtils_ from "./utils"
 import {
@@ -623,15 +623,25 @@ export const openUrlWithActions = (url: Urls.Url, workType: Urls.WorkType, sed?:
 
 const openCopiedUrl = (copied: KnownOptions<C.openUrl>["copied"] | "", exOut: InfoOnSed
     , tabs: [Tab] | [] | undefined, url: string | null): void => {
-  if (url === null) {
-    complainLimits(trans_("readClipboard"))
-    runNextCmd<C.openUrl>(0)
-    return
-  }
-  if (!(url = url.trim())) {
-    showHUD(trans_("noCopied"))
-    runNextCmd<C.openUrl>(0)
-    return
+  const deniedClipboard = url === null
+  if (deniedClipboard || !(url = (url as string).trim())) {
+    const keyword = (get_cOptions<C.openUrl>().keyword as AllowToString || "") + ""
+    const pattern = keyword && searchEngines_.map.get(keyword)
+    let blank = pattern && pattern.blank_
+    if (!blank && pattern && pattern.url_.startsWith("http")) {
+      // no explicit blank= for this engine: derive its home page from its own search URL's domain
+      const parsed = BgUtils_.safeParseURL_(pattern.url_)
+      blank = parsed ? parsed.origin + "/" : ""
+    }
+    if (blank) {
+      // no selected / copied text (or clipboard is unreadable): fall back to the engine's home page
+      overrideCmdOptions<C.openUrl>({ keyword: "" })
+      url = blank
+    } else {
+      deniedClipboard ? complainLimits(trans_("readClipboard")) : showHUD(trans_("noCopied"))
+      runNextCmd<C.openUrl>(0)
+      return
+    }
   }
   exOut.keyword_ != null && overrideCmdOptions<C.openUrl>({ keyword: exOut.keyword_ })
   copied = typeof copied === "string" ? copied : ""
