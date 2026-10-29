@@ -844,12 +844,21 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     opts.url_f = url
   } else {
     if (!request.c) {
-      set_cPort(port || findCPort(null)!)
-      runNextCmdBy(0, opts) || showHUD("", kTip.noUrlCopied)
-      return
+      const pattern = rawKeyword && searchEngines_.map.get(rawKeyword)
+      const home = pattern && (pattern.blank_ || (!pattern.url_.includes("%s") ? pattern.url_ : ""))
+      if (request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false && home) {
+        // An empty selection can open this search engine's home page without showing Vomnibar.
+        opts.url_f = home
+        opts.opener = isWeb ? o2.o !== false : vomnibarBgOptions_.actions.includes("opener")
+      } else {
+        set_cPort(port || findCPort(null)!)
+        runNextCmdBy(0, opts) || showHUD("", kTip.noUrlCopied)
+        return
+      }
+    } else {
+      opts.copied = request.c, opts.keyword = rawKeyword, opts.testUrl = o2.t
+      opts.sed = sed
     }
-    opts.copied = request.c, opts.keyword = rawKeyword, opts.testUrl = o2.t
-    opts.sed = sed
   }
   set_cRepeat(1)
   replaceCmdOptions(opts)
