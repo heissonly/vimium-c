@@ -25,6 +25,7 @@ import {
 import { Marks_ } from "./tools"
 import { parseSedOptions_ } from "./clipboard"
 import { findLastVisibleWindow_ } from "./filter_tabs"
+import { showVomnibar } from "./frame_commands"
 import C = kBgCmd
 
 type ShowPageData = [string, typeof shownHash_, number]
@@ -853,6 +854,13 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
         + (request.t === "last-window" ? ReuseType.OFFSET_LAST_WINDOW : 0)
   opts.reuse = reuse
   opts.window = o2.w
+  if (isWeb && url && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
+      && rawKeyword && searchEngines_.map.has(rawKeyword)) {
+    set_cRepeat(1)
+    replaceCmdOptions<C.showVomnibar>({ query: url.trim(), keyword: rawKeyword, engines: "search", newtab: true })
+    showVomnibar()
+    return
+  }
   if (url || !isWeb) {
     if (url[0] === ":" && !isWeb && (<RegExpOne> /^:[bhtwWBHdso]\s/).test(url)) {
       url = request.u = url.slice(2).trim()
