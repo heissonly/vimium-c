@@ -225,7 +225,7 @@ set_contentCommands_([
   },
   /* kFgCmd.autoOpen: */ (options: CmdOptions[kFgCmd.autoOpen]): void => {
     const selected = options.selected,
-    str = options.s && !selected ? "" : getSelectionText(1) || (options.text || "") + "",
+    str = options.homeOnly ? "" : options.s && !selected ? "" : getSelectionText(1) || (options.text || "") + "",
     urlOpt = options.url, getUrl = urlOpt === "raw" ? locHref : vApi.u,
     trimmed = str.trim(), rawCopied = options.copied, copied = rawCopied || rawCopied == null
     options.copy && (trimmed || !options.o) && post_({

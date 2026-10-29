@@ -467,6 +467,8 @@ interface CmdOptions {
   [kFgCmd.autoOpen]: {
     /** for autoOpen */
     o?: 1;
+    /** open the search engine's blank= page even when text is selected */
+    homeOnly?: true;
     reuse?: UserReuseType;
     copy?: boolean;
     type?: "tab-url" | "frame" | "tab-title" | "tab" | "window"
