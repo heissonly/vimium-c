@@ -816,7 +816,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       set_cRepeat(1)
       const query = !homeOnly && url.trim()
       replaceCmdOptions<C.showVomnibar>({ keyword: rawKeyword, engines: "search", newtab: true
-          , query: query || null })
+          , query: query || null, autoSubmitMs: query ? 2000 : null })
       showVomnibar()
       return
     }

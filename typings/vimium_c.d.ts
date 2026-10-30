@@ -435,6 +435,8 @@ declare namespace VomnibarNS {
     keyword?: string;
     url?: true | string | null;
     query?: string | null
+    /** Submit an untouched pre-filled query after this many milliseconds. */
+    autoSubmitMs?: number | null
     /** known url */ u?: string | null | undefined
     urlSedKeys?: "sedKeys" | null
     exitOnClick?: boolean;

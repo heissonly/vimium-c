@@ -230,7 +230,12 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   renderItems_: null as never as Render,
   selection_: -1,
   afterHideTimer_: 0,
+  autoSubmitTimer_: 0,
   timer_: 0,
+  cancelAutoSubmit_ (this: void): void {
+    const a = Vomnibar_
+    if (a.autoSubmitTimer_) { clearTimeout(a.autoSubmitTimer_); a.autoSubmitTimer_ = 0 }
+  },
   inAlt_: 0,
   _listenedAltDown: 0 as kChar | kKeyCode,
   noInputMode_: false,
@@ -271,6 +276,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   },
   hide_ (fromContent?: BOOL): void {
     const a = Vomnibar_, el = a.input_;
+    a.cancelAutoSubmit_()
     a.isActive_ = a.showing_ = a.isEditing_ = a.codeFocusReceived_ = false
     a.isInputComposing_ = a._canvas = null
     a.codeFocusTime_ = a.blurWanted_ = a.inputType_ = a._listenedAltDown = 0;
@@ -349,6 +355,16 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     if (a.init_) { a.init_(); }
     a.input_.value = a.inputText_;
     start! <= end! && a.input_.setSelectionRange(start!, end!)
+    a.cancelAutoSubmit_()
+    if (a.options_.autoSubmitMs && a.input_.value.trim()) {
+      const original = a.input_.value
+      a.autoSubmitTimer_ = setTimeout((): void => {
+        a.autoSubmitTimer_ = 0
+        if (a.isActive_ && document.hasFocus() && !a.isInputComposing_ && a.input_.value === original) {
+          a.onEnter_(true)
+        }
+      }, a.options_.autoSubmitMs)
+    }
     document.body!.dataset.mode = a.mode_.o
   },
   focus_ (this: void, focus?: false | TimerType.fake | "focus" | 1 | 2 | 3 | 4 | 5): void {
@@ -1180,6 +1196,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   },
   OnInput_ (this: void, event: InputEvent): void {
     const a = Vomnibar_, s0 = a.lastQuery_
+    a.cancelAutoSubmit_()
     let s1 = a.input_.value, str = s1.trim(), inputType: number = a.inputType_
     a.blurWanted_ = a.inputType_ = a._nearWheelHasDeltaXY = a._nearWheelDeltaLimited = 0
     if (Build.BTypes & BrowserType.Chrome && s1 === "/" && a.isEdg_ && a.input_.selectionEnd && !event.isComposing) {
@@ -1461,6 +1478,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     (document.getElementById("close") as HTMLElement).onclick = function (): void { return Vomnibar_.hide_(); };
 
     listen("keydown", a.HandleKeydown_, true);
+    listen("pointerdown", a.cancelAutoSubmit_, true);
     listen("focus", a.OnWndFocus_, true);
     listen("blur", a.OnWndFocus_, true);
     if (Build.BTypes & BrowserType.Chrome && (!(Build.BTypes&~BrowserType.Chrome) || a.browser_ === BrowserType.Chrome)
@@ -1587,6 +1605,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   HandleKeydown_ (this: void, event: KeyboardEventToPrevent): void {
     if (Build.MinCVer >= BrowserVer.Min$Event$$IsTrusted || !(Build.BTypes & BrowserType.Chrome) ? !event.isTrusted
         : event.isTrusted !== true && !(event.isTrusted == null && event instanceof KeyboardEvent)) { return; }
+    Vomnibar_.cancelAutoSubmit_()
     Vomnibar_.keyResult_ = SimpleKeyResult.Prevent as SimpleKeyResult;
     let keyCode = event.keyCode, stop: 0 | 1 | 2 | 3 = 3, now = 0
     if (Build.BTypes & BrowserType.Firefox && (Build.BTypes === BrowserType.Firefox as number
@@ -1786,6 +1805,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     if (!VPort_
         || e && (Build.MinCVer >= BrowserVer.Min$Event$$IsTrusted || !(Build.BTypes & BrowserType.Chrome)
             ? !e.isTrusted : e.isTrusted === false)) { return; }
+    Vomnibar_.cancelAutoSubmit_()
     Vomnibar_.isActive_ = false;
     Vomnibar_.timer_ > 0 && clearTimeout(Vomnibar_.timer_);
     VPort_._port?.disconnect()
