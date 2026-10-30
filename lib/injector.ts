@@ -6,6 +6,7 @@
 interface KnownDataset {
   vimiumId: string
   extensionId: string
+  localScripts: string
   blockFocus: "" | "true" | "false" // if "true" then do grab
   vimiumHooks: "" | "true" | "false" // if "false" then not hook addEventListener
 }
@@ -126,7 +127,8 @@ function handler(this: void, res: ExternalMsgs[kFgReq.inject]["res"] | undefined
     const script = document.createElement("script");
     script.type = "text/javascript";
     script.async = false;
-    script.src = i;
+    script.src = curEl.dataset.localScripts
+      ? runtime.getURL(curEl.dataset.localScripts + "/" + new URL(i).pathname.slice(1)) : i;
     Build.Inline ? parentElement.insertBefore(script, insertBefore)
     : hasFrag || fragment!.appendChild(script)
     scripts.push(script);
