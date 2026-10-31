@@ -1606,6 +1606,16 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   HandleKeydown_ (this: void, event: KeyboardEventToPrevent): void {
     if (Build.MinCVer >= BrowserVer.Min$Event$$IsTrusted || !(Build.BTypes & BrowserType.Chrome) ? !event.isTrusted
         : event.isTrusted !== true && !(event.isTrusted == null && event instanceof KeyboardEvent)) { return; }
+    const a = Vomnibar_
+    if (event.type === "keydown" && event.key === " " && !event.ctrlKey && !event.altKey && !event.metaKey
+        && !event.shiftKey && !event.repeat && !a.isInputComposing_ && a.options_.autoHomeOnSpace
+        && a.options_.autoHomeUrl && document.activeElement === a.input_
+        && a.input_.value.trim() === a.options_.keyword) {
+      a.cancelAutoSubmit_()
+      VUtils_.Stop_(event, true)
+      a.onEnter_(true, -1)
+      return
+    }
     Vomnibar_.cancelAutoSubmit_()
     Vomnibar_.keyResult_ = SimpleKeyResult.Prevent as SimpleKeyResult;
     let keyCode = event.keyCode, stop: 0 | 1 | 2 | 3 = 3, now = 0

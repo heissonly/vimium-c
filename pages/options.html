@@ -150,7 +150,15 @@ shortcut userCustomized1 command="goBack"
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutIdleHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-              >Boş Vomnibar'a dokunulmazsa 2 saniye sonra siteyi aç</span>
+              >Boş Vomnibar'a dokunulmazsa belirlenen sürede siteyi aç</span>
+          </label></div>
+          <div><label>Boş kutuda bekleme süresi (1–10 saniye)
+            <input id="siteShortcutIdleHomeSeconds" type="number" min="1" max="10" step="1" data-model="Number" />
+          </label></div>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutSpaceHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Boş Vomnibar'da Space ile hemen siteye git</span>
           </label></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutSelectedPrompt" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
@@ -160,7 +168,10 @@ shortcut userCustomized1 command="goBack"
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutSelectedAutoSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-              >Dokunulmamış seçili metni 3 saniye sonra ara</span>
+              >Dokunulmamış seçili metni belirlenen sürede ara</span>
+          </label></div>
+          <div><label>Seçili metinde bekleme süresi (1–10 saniye)
+            <input id="siteShortcutSelectedAutoSearchSeconds" type="number" min="1" max="10" step="1" data-model="Number" />
           </label></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutDirectHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
@@ -174,8 +185,8 @@ shortcut userCustomized1 command="goBack"
           </label></div>
         </td>
         <td class="help"><div class="help-inner">
-          Bu anahtarlar özel site kodlarını etkiler. İlk anahtarı kapatırsan Ctrl+G'nin önceki davranışına dönersin.
-          Diğer özellikleri de ayrı ayrı kapatabilirsin.
+          Bu anahtarlar özel site kodlarını etkiler. Bekleme ve Space ayrı çalışır.
+          Önceki boş Vomnibar davranışı için ikisini de kapatabilirsin.
         </div></td>
       </tr>
       <tr>

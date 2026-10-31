@@ -439,6 +439,7 @@ declare namespace VomnibarNS {
     autoSubmitMs?: number | null
     /** Automatically open the site's home page if the prompt stays untouched. */
     autoHomeUrl?: string | null
+    autoHomeOnSpace?: boolean
     /** known url */ u?: string | null | undefined
     urlSedKeys?: "sedKeys" | null
     exitOnClick?: boolean;

@@ -871,9 +871,13 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       const query = !homeOnly && url.trim()
       replaceCmdOptions<C.showVomnibar>({ keyword: rawKeyword, engines: "search", newtab: true
           , query: query || null
-          , autoSubmitMs: query ? settingsCache_.siteShortcutSelectedAutoSearch ? 3000 : null
-              : settingsCache_.siteShortcutIdleHome && home ? 2000 : null
-          , autoHomeUrl: !query && settingsCache_.siteShortcutIdleHome ? home : null })
+          , autoSubmitMs: query ? settingsCache_.siteShortcutSelectedAutoSearch
+              ? Math.max(1, Math.min(10, settingsCache_.siteShortcutSelectedAutoSearchSeconds)) * 1000 : null
+              : settingsCache_.siteShortcutIdleHome && home
+                ? Math.max(1, Math.min(10, settingsCache_.siteShortcutIdleHomeSeconds)) * 1000 : null
+          , autoHomeUrl: !query && (settingsCache_.siteShortcutIdleHome || settingsCache_.siteShortcutSpaceHome)
+              ? home : null
+          , autoHomeOnSpace: !query && settingsCache_.siteShortcutSpaceHome && !!home })
       showVomnibar()
       return
     }

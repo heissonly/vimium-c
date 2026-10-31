@@ -316,8 +316,11 @@ declare namespace SettingsNS {
     searchUrl: string;
     searchEngines: string;
     siteShortcutIdleHome: boolean;
+    siteShortcutIdleHomeSeconds: number;
+    siteShortcutSpaceHome: boolean;
     siteShortcutSelectedPrompt: boolean;
     siteShortcutSelectedAutoSearch: boolean;
+    siteShortcutSelectedAutoSearchSeconds: number;
     siteShortcutDirectHome: boolean;
     siteShortcutFocusSearch: boolean;
     showActionIcon: boolean;

@@ -3,6 +3,7 @@
 import os
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -46,8 +47,11 @@ try:
             options.goto(f"chrome-extension://{ext_id}/pages/options.html")
             options.wait_for_timeout(1200)
             assert options.locator("#siteShortcutIdleHome").is_checked()
+            assert options.locator("#siteShortcutIdleHomeSeconds").input_value() == "2"
+            assert options.locator("#siteShortcutSpaceHome").is_checked()
             assert options.locator("#siteShortcutSelectedPrompt").is_checked()
             assert options.locator("#siteShortcutSelectedAutoSearch").is_checked()
+            assert options.locator("#siteShortcutSelectedAutoSearchSeconds").input_value() == "3"
             assert options.locator("#siteShortcutDirectHome").is_checked()
             assert options.locator("#siteShortcutFocusSearch").is_checked()
 
@@ -63,6 +67,13 @@ try:
                     "(el, checked) => { el.checked = checked; el.dispatchEvent(new Event('change', {bubbles:true})); }",
                     checked,
                 )
+                assert options.locator("#saveOptions").is_enabled()
+                options.locator("#saveOptions").click(force=True)
+                options.wait_for_timeout(400)
+
+            def set_seconds(selector, seconds):
+                options.bring_to_front()
+                options.locator(selector).fill(str(seconds))
                 assert options.locator("#saveOptions").is_enabled()
                 options.locator("#saveOptions").click(force=True)
                 options.wait_for_timeout(400)
@@ -83,30 +94,78 @@ try:
             assert home.url == base + "/home", home.url
             home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
+            set_seconds("#siteShortcutIdleHomeSeconds", 10)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Space")
+            space_home = opened.value
+            space_home.wait_for_load_state()
+            assert space_home.url == base + "/home", space_home.url
+            space_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+
+            toggle_option("#siteShortcutIdleHome", False)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Space")
+            independent_home = opened.value
+            assert independent_home.url == base + "/home", independent_home.url
+
+            toggle_option("#siteShortcutSpaceHome", False)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            home_count = len([p for p in context.pages if p.url == base + "/home"])
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(500)
+            assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
+            toggle_option("#siteShortcutSpaceHome", True)
+            toggle_option("#siteShortcutIdleHome", True)
+            set_seconds("#siteShortcutIdleHomeSeconds", 2)
+            home_count = len([p for p in context.pages if p.url == base + "/home"])
+
             page.bring_to_front()
             page.keyboard.press("p")
             page.wait_for_timeout(400)
             page.keyboard.type("alpha")
             page.wait_for_timeout(2300)
-            assert len([p for p in context.pages if p.url == base + "/home"]) == 1
+            assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
 
             toggle_option("#siteShortcutIdleHome", False)
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.keyboard.press("p")
             page.wait_for_timeout(2300)
-            assert len([p for p in context.pages if p.url == base + "/home"]) == 1
+            assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
 
+            set_seconds("#siteShortcutSelectedAutoSearchSeconds", 1)
+            page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.locator("span").evaluate("el => { const range = document.createRange(); range.selectNodeContents(el); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }")
-            page.keyboard.press("p")
-            selected_result = context.wait_for_event("page", timeout=6000)
+            started = time.monotonic()
+            with context.expect_page(timeout=6000) as opened:
+                page.keyboard.press("p")
+            selected_result = opened.value
+            assert time.monotonic() - started < 2.8
             selected_result.wait_for_load_state()
             assert selected_result.url == base + "/search?q=alpha", selected_result.url
+            set_seconds("#siteShortcutSelectedAutoSearchSeconds", 3)
 
             toggle_option("#siteShortcutSelectedAutoSearch", False)
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.locator("span").evaluate("el => { const range = document.createRange(); range.selectNodeContents(el); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }")
             page.keyboard.press("p")
             page.wait_for_timeout(3400)
@@ -115,6 +174,7 @@ try:
             toggle_option("#siteShortcutSelectedPrompt", False)
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.locator("span").evaluate("el => { const range = document.createRange(); range.selectNodeContents(el); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }")
             page.keyboard.press("p")
             direct_result = context.wait_for_event("page", timeout=3000)
@@ -123,6 +183,7 @@ try:
 
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.keyboard.press("P")
             direct_home = context.wait_for_event("page", timeout=3000)
             direct_home.wait_for_load_state()
@@ -132,6 +193,7 @@ try:
             toggle_option("#siteShortcutFocusSearch", False)
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             page.keyboard.press("P")
             unfocused_home = context.wait_for_event("page", timeout=3000)
             unfocused_home.wait_for_load_state()
@@ -142,11 +204,12 @@ try:
             toggle_option("#siteShortcutDirectHome", False)
             page.bring_to_front()
             page.reload()
+            page.wait_for_timeout(500)
             home_count = len([p for p in context.pages if p.url == base + "/home"])
             page.keyboard.press("P")
             page.wait_for_timeout(2300)
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
-            print("All five site-shortcut options passed.")
+            print("Site-shortcut options, Space navigation, and delay settings passed.")
             context.close()
 finally:
     server.shutdown()
