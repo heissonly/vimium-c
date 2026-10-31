@@ -849,7 +849,8 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
         + (request.t === "last-window" ? ReuseType.OFFSET_LAST_WINDOW : 0)
   opts.reuse = reuse
   opts.window = o2.w
-  if (request.x && settingsCache_.siteShortcutFocusSearch) { opts.focusSearch = true }
+  if (request.x && settingsCache_.siteShortcutFocusSearch
+      && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
       && rawKeyword && searchEngines_.map.has(rawKeyword)
       && ((request.n as CmdOptions[kFgCmd.autoOpen]).homeOnly || !url.trim()
@@ -862,7 +863,9 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     if (homeOnly && home) {
       opts.url_f = home
       opts.opener = o2.o !== false
-      if (settingsCache_.siteShortcutFocusSearch) { opts.focusSearch = true }
+      if (settingsCache_.siteShortcutFocusSearch && (home.startsWith("https:") || home.startsWith("http:"))) {
+        opts.focusSearch = true
+      }
     } else {
       set_cRepeat(1)
       const query = !homeOnly && url.trim()
