@@ -280,10 +280,10 @@ export const showVomnibar = (forceInner?: boolean): void => {
       const home = pattern.blank_ || (!pattern.url_.includes("%s") && !pattern.url_.includes("$s")
           ? pattern.url_ : parsedHome ? parsedHome.origin + "/" : "")
       if (home) {
-        options.autoHomeUrl = settingsCache_.siteShortcutIdleHome || settingsCache_.siteShortcutSpaceHome ? home : null
+        const delay = Math.max(0, Math.min(10, settingsCache_.siteShortcutDelaySeconds))
+        options.autoHomeUrl = delay || settingsCache_.siteShortcutSpaceHome ? home : null
         options.autoHomeOnSpace = settingsCache_.siteShortcutSpaceHome
-        options.autoSubmitMs = settingsCache_.siteShortcutIdleHome
-            ? Math.max(1, Math.min(10, settingsCache_.siteShortcutIdleHomeSeconds)) * 1000 : null
+        options.autoSubmitMs = delay ? delay * 1000 : null
       }
     }
   }

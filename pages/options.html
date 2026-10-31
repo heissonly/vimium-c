@@ -148,13 +148,8 @@ shortcut userCustomized1 command="goBack"
         <td class="caption">Site kısayolları</td>
         <td>
           <div><strong>Boş Vomnibar</strong></div>
-          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
-            <input id="siteShortcutIdleHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-              >Boş Vomnibar'a dokunulmazsa belirlenen sürede siteyi aç</span>
-          </label></div>
-          <div><label>Boş kutuda bekleme süresi (1–10 saniye)
-            <input id="siteShortcutIdleHomeSeconds" type="number" min="1" max="10" step="1" data-model="Number" />
+          <div><label>Boş Vomnibar'a dokunulmazsa siteyi aç (0 = kapalı, 1–10 saniye)
+            <input id="siteShortcutDelaySeconds" type="number" min="0" max="10" step="1" data-model="Number" />
           </label></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutSpaceHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
@@ -167,26 +162,23 @@ shortcut userCustomized1 command="goBack"
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
               >Seçili metni aramadan önce Vomnibar'da göster</span>
           </label></div>
-          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
-            <input id="siteShortcutSelectedAutoSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-              >Dokunulmamış seçili metni belirlenen sürede ara</span>
-          </label></div>
-          <div><label>Seçili metinde bekleme süresi (1–10 saniye)
-            <input id="siteShortcutSelectedAutoSearchSeconds" type="number" min="1" max="10" step="1" data-model="Number" />
-          </label></div>
+          <div>Dokunulmamış seçili metin aynı süreden sonra aranır.</div>
           <div><strong>Ayrı ana sayfa kısayolu</strong></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutDirectHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
               >Ctrl+Shift+G ve site koduyla doğrudan siteye git</span>
           </label></div>
+          <div style="margin-left:20px"><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutFocusHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Ana sayfa açılınca arama kutusuna odaklan</span>
+          </label></div>
         </td>
         <td class="help"><div class="help-inner">
-          Bu anahtarlar özel site kodlarını etkiler. Bekleme ve Space ayrı çalışır.
-          Önceki boş Vomnibar davranışı için ikisini de kapatabilirsin.
-          Seçili metin zamanlayıcısı yalnızca metni Vomnibar'da gösterme açıkken çalışır.
-          Ana sayfa açıldığında arama kutusuna otomatik odaklanılmaz.
+          Tek süre iki otomatik işlemi yönetir; 0 ikisini de kapatır. Space süreyi beklemez.
+          Seçili metin ancak Vomnibar'da gösteriliyorsa otomatik aranır.
+          Arama kutusuna odaklanma, ana sayfanın hangi site kısayoluyla açıldığından bağımsızdır.
         </div></td>
       </tr>
       <tr>

@@ -493,13 +493,11 @@ gh|github: https://github.com/search?q=$s \\
 ge|gitee: https://search.gitee.com/?type=repository&q=$s \\
   blank=https://gitee.com/ Gitee 仓库
 js\\:|Js: javascript:\\ $S; JavaScript`,
-    siteShortcutIdleHome: true,
-    siteShortcutIdleHomeSeconds: 2,
+    siteShortcutDelaySeconds: 2,
     siteShortcutSpaceHome: true,
     siteShortcutSelectedPrompt: true,
-    siteShortcutSelectedAutoSearch: true,
-    siteShortcutSelectedAutoSearchSeconds: 3,
     siteShortcutDirectHome: true,
+    siteShortcutFocusHome: true,
     showActionIcon: true,
     showAdvancedCommands: true,
     showInIncognito: false,

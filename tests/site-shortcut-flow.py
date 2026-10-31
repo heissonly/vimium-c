@@ -46,14 +46,11 @@ try:
             options = context.new_page()
             options.goto(f"chrome-extension://{ext_id}/pages/options.html")
             options.wait_for_timeout(1200)
-            assert options.locator("#siteShortcutIdleHome").is_checked()
-            assert options.locator("#siteShortcutIdleHomeSeconds").input_value() == "2"
+            assert options.locator("#siteShortcutDelaySeconds").input_value() == "2"
             assert options.locator("#siteShortcutSpaceHome").is_checked()
             assert options.locator("#siteShortcutSelectedPrompt").is_checked()
-            assert options.locator("#siteShortcutSelectedAutoSearch").is_checked()
-            assert options.locator("#siteShortcutSelectedAutoSearchSeconds").input_value() == "3"
             assert options.locator("#siteShortcutDirectHome").is_checked()
-            assert options.locator("#siteShortcutFocusSearch").count() == 0
+            assert options.locator("#siteShortcutFocusHome").is_checked()
 
             def fill_option(selector, value):
                 options.locator(selector).evaluate(
@@ -71,9 +68,9 @@ try:
                 options.locator("#saveOptions").click(force=True)
                 options.wait_for_timeout(400)
 
-            def set_seconds(selector, seconds):
+            def set_seconds(seconds):
                 options.bring_to_front()
-                options.locator(selector).fill(str(seconds))
+                options.locator("#siteShortcutDelaySeconds").fill(str(seconds))
                 assert options.locator("#saveOptions").is_enabled()
                 options.locator("#saveOptions").click(force=True)
                 options.wait_for_timeout(400)
@@ -94,15 +91,15 @@ try:
             home.wait_for_load_state()
             assert home.url == base + "/home", home.url
             home.wait_for_timeout(500)
-            assert not home.evaluate("() => document.activeElement?.id === 'query'")
+            home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
             page.bring_to_front()
             page.keyboard.press("q")
             prompt_home = context.wait_for_event("page", timeout=5000)
             assert prompt_home.url == base + "/home", prompt_home.url
-            assert not prompt_home.evaluate("() => document.activeElement?.id === 'query'")
+            prompt_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
-            set_seconds("#siteShortcutIdleHomeSeconds", 10)
+            set_seconds(10)
             page.bring_to_front()
             page.reload()
             page.wait_for_timeout(500)
@@ -114,9 +111,9 @@ try:
             space_home.wait_for_load_state()
             assert space_home.url == base + "/home", space_home.url
             space_home.wait_for_timeout(500)
-            assert not space_home.evaluate("() => document.activeElement?.id === 'query'")
+            space_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
-            toggle_option("#siteShortcutIdleHome", False)
+            set_seconds(0)
             page.bring_to_front()
             page.reload()
             page.wait_for_timeout(500)
@@ -126,6 +123,7 @@ try:
                 page.keyboard.press("Space")
             independent_home = opened.value
             assert independent_home.url == base + "/home", independent_home.url
+            independent_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
             page.bring_to_front()
             page.reload()
@@ -136,6 +134,7 @@ try:
                 page.keyboard.press("Space")
             prompt_space_home = opened.value
             assert prompt_space_home.url == base + "/home", prompt_space_home.url
+            prompt_space_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
             toggle_option("#siteShortcutSpaceHome", False)
             page.bring_to_front()
@@ -148,8 +147,7 @@ try:
             page.wait_for_timeout(500)
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
             toggle_option("#siteShortcutSpaceHome", True)
-            toggle_option("#siteShortcutIdleHome", True)
-            set_seconds("#siteShortcutIdleHomeSeconds", 2)
+            set_seconds(2)
             home_count = len([p for p in context.pages if p.url == base + "/home"])
 
             page.bring_to_front()
@@ -159,7 +157,7 @@ try:
             page.wait_for_timeout(2300)
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
 
-            toggle_option("#siteShortcutIdleHome", False)
+            set_seconds(0)
             page.bring_to_front()
             page.reload()
             page.wait_for_timeout(500)
@@ -167,7 +165,7 @@ try:
             page.wait_for_timeout(2300)
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
 
-            set_seconds("#siteShortcutSelectedAutoSearchSeconds", 1)
+            set_seconds(1)
             page.bring_to_front()
             page.reload()
             page.wait_for_timeout(500)
@@ -179,9 +177,7 @@ try:
             assert time.monotonic() - started < 2.8
             selected_result.wait_for_load_state()
             assert selected_result.url == base + "/search?q=alpha", selected_result.url
-            set_seconds("#siteShortcutSelectedAutoSearchSeconds", 3)
-
-            toggle_option("#siteShortcutSelectedAutoSearch", False)
+            set_seconds(0)
             page.bring_to_front()
             page.reload()
             page.wait_for_timeout(500)
@@ -207,8 +203,18 @@ try:
             direct_home = context.wait_for_event("page", timeout=3000)
             direct_home.wait_for_load_state()
             assert direct_home.url == base + "/home", direct_home.url
-            direct_home.wait_for_timeout(500)
-            assert not direct_home.evaluate("() => document.activeElement?.id === 'query'")
+            direct_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+
+            toggle_option("#siteShortcutFocusHome", False)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("P")
+            unfocused_home = context.wait_for_event("page", timeout=3000)
+            unfocused_home.wait_for_load_state()
+            assert unfocused_home.url == base + "/home", unfocused_home.url
+            unfocused_home.wait_for_timeout(500)
+            assert not unfocused_home.evaluate("() => document.activeElement?.id === 'query'")
 
             toggle_option("#siteShortcutDirectHome", False)
             page.bring_to_front()
