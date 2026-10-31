@@ -626,6 +626,7 @@ interface FgReq {
     /** formatted-by-<a>.href */ f?: boolean;
     /** copied */ c?: boolean | "urls" | "any-urls";
     /** https */ h?: boolean | null;
+    /** focus the site's search field after an idle shortcut opens its home */ x?: true;
     /** a fallback of reuse, in case of `! .o.reuse` */ r?: ReuseType
     /** linkhints .newtab */ t?: HintsNS.Options["newtab"]
   } & Partial<WithHintModeOptions>
@@ -795,6 +796,8 @@ interface CurrentEnvCache {} // eslint-disable-line @typescript-eslint/no-empty-
 interface WithHintModeOptions { /** hint mode "w/ or w/o" queue info */ m: HintMode }
 
 interface OpenUrlOptions extends UserSedOptions {
+  /** Focus a search box after opening a site shortcut's home page. */
+  focusSearch?: true | null
   group?: true | null | false
   incognito?: boolean | /** even when url is like chrome-extension:// */ "force" | "reverse" | "keep" | "same" | null
   opener?: boolean | null

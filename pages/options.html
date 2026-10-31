@@ -145,6 +145,40 @@ shortcut userCustomized1 command="goBack"
         </div></td>
       </tr>
       <tr>
+        <td class="caption">Site kısayolları</td>
+        <td>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutIdleHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Boş Vomnibar'a dokunulmazsa 2 saniye sonra siteyi aç</span>
+          </label></div>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutSelectedPrompt" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Seçili metni aramadan önce Vomnibar'da göster</span>
+          </label></div>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutSelectedAutoSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Dokunulmamış seçili metni 3 saniye sonra ara</span>
+          </label></div>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutDirectHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Ctrl+Shift+G ve site koduyla doğrudan siteye git</span>
+          </label></div>
+          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
+            <input id="siteShortcutFocusSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
+            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
+              >Ana sayfa açılınca sitenin arama kutusuna odaklan</span>
+          </label></div>
+        </td>
+        <td class="help"><div class="help-inner">
+          Bu anahtarlar özel site kodlarını etkiler. İlk anahtarı kapatırsan Ctrl+G'nin önceki davranışına dönersin.
+          Diğer özellikleri de ayrı ayrı kapatabilirsin.
+        </div></td>
+      </tr>
+      <tr>
         <td class="caption caption-2x"><span data-i="37" class="caption-t">Characters used for link hints</span></td>
         <td>
           <input id="linkHintCharacters" type="text" data-model="NonEmptyText"

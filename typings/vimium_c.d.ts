@@ -437,6 +437,8 @@ declare namespace VomnibarNS {
     query?: string | null
     /** Submit an untouched pre-filled query after this many milliseconds. */
     autoSubmitMs?: number | null
+    /** Automatically open the site's home page if the prompt stays untouched. */
+    autoHomeUrl?: string | null
     /** known url */ u?: string | null | undefined
     urlSedKeys?: "sedKeys" | null
     exitOnClick?: boolean;

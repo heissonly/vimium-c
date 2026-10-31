@@ -315,6 +315,11 @@ declare namespace SettingsNS {
     preferBrowserSearch: boolean
     searchUrl: string;
     searchEngines: string;
+    siteShortcutIdleHome: boolean;
+    siteShortcutSelectedPrompt: boolean;
+    siteShortcutSelectedAutoSearch: boolean;
+    siteShortcutDirectHome: boolean;
+    siteShortcutFocusSearch: boolean;
     showActionIcon: boolean;
     showInIncognito: boolean;
     titleIgnoreList: string

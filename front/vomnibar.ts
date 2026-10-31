@@ -361,7 +361,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       a.autoSubmitTimer_ = setTimeout((): void => {
         a.autoSubmitTimer_ = 0
         if (a.isActive_ && document.hasFocus() && !a.isInputComposing_ && a.input_.value === original) {
-          a.onEnter_(true)
+          a.onEnter_(true, a.options_.autoHomeUrl ? -1 : undefined)
         }
       }, a.options_.autoSubmitMs)
     }
@@ -996,12 +996,13 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     }
     type UrlInfo = SugToExec & Partial<Pick<CompletersNS.Suggestion, "s">>
     const useItem = sel >= 0, testUrl = options.testUrl
-    const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel] : { u: a.input_.value.trim() },
+    const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel]
+        : { u: event === true && options.autoHomeUrl || a.input_.value.trim() },
     inputSed = options.sed, sed2 = options.itemSedKeys || null,
     itemSed = sed2 ? { r: true, k: sed2 + "" } : null, itemKeyword = options.itemKeyword, field = options.itemField,
     action = a.actionType_ ?? (options.newtab ? ReuseType.newFg : ReuseType.current), https = a.isHttps_,
     navReq: Req.fg<kFgReq.openUrl> | null = useItem && item.s != null && !itemSed && !itemKeyword
-        ? null : { H: kFgReq.openUrl, f: false, r: action,
+        ? null : { H: kFgReq.openUrl, f: false, r: action, x: event === true && !!options.autoHomeUrl || undefined,
       h: useItem ? null : https && ("." + item.u.split("/", 1)[0]).endsWith("." + https[1]) ? https[0] : null,
       u: field && useItem ? field in item ? item[field as keyof typeof item] + "" : "" : item.u,
       o: { i: options.incognito,
