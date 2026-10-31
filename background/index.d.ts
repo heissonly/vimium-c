@@ -322,7 +322,6 @@ declare namespace SettingsNS {
     siteShortcutSelectedAutoSearch: boolean;
     siteShortcutSelectedAutoSearchSeconds: number;
     siteShortcutDirectHome: boolean;
-    siteShortcutFocusSearch: boolean;
     showActionIcon: boolean;
     showInIncognito: boolean;
     titleIgnoreList: string

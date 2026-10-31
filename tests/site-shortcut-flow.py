@@ -53,7 +53,7 @@ try:
             assert options.locator("#siteShortcutSelectedAutoSearch").is_checked()
             assert options.locator("#siteShortcutSelectedAutoSearchSeconds").input_value() == "3"
             assert options.locator("#siteShortcutDirectHome").is_checked()
-            assert options.locator("#siteShortcutFocusSearch").is_checked()
+            assert options.locator("#siteShortcutFocusSearch").count() == 0
 
             def fill_option(selector, value):
                 options.locator(selector).evaluate(
@@ -80,6 +80,7 @@ try:
 
             fill_option("#searchEngines", f"zz: {base}/search?q=%s blank={base}/home Test")
             fill_option("#keyMappings", "unmapAll\nmap p autoOpen copied=false keyword=zz\n"
+                        "map q Vomnibar.activateInNewTab keyword=zz engines=search\n"
                         "map P autoOpen homeOnly=true copied=false keyword=zz\n")
             assert options.locator("#saveOptions").is_enabled()
             options.locator("#saveOptions").click(force=True)
@@ -92,7 +93,14 @@ try:
             home = context.wait_for_event("page", timeout=5000)
             home.wait_for_load_state()
             assert home.url == base + "/home", home.url
-            home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+            home.wait_for_timeout(500)
+            assert not home.evaluate("() => document.activeElement?.id === 'query'")
+
+            page.bring_to_front()
+            page.keyboard.press("q")
+            prompt_home = context.wait_for_event("page", timeout=5000)
+            assert prompt_home.url == base + "/home", prompt_home.url
+            assert not prompt_home.evaluate("() => document.activeElement?.id === 'query'")
 
             set_seconds("#siteShortcutIdleHomeSeconds", 10)
             page.bring_to_front()
@@ -105,7 +113,8 @@ try:
             space_home = opened.value
             space_home.wait_for_load_state()
             assert space_home.url == base + "/home", space_home.url
-            space_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+            space_home.wait_for_timeout(500)
+            assert not space_home.evaluate("() => document.activeElement?.id === 'query'")
 
             toggle_option("#siteShortcutIdleHome", False)
             page.bring_to_front()
@@ -117,6 +126,16 @@ try:
                 page.keyboard.press("Space")
             independent_home = opened.value
             assert independent_home.url == base + "/home", independent_home.url
+
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("q")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Space")
+            prompt_space_home = opened.value
+            assert prompt_space_home.url == base + "/home", prompt_space_home.url
 
             toggle_option("#siteShortcutSpaceHome", False)
             page.bring_to_front()
@@ -188,18 +207,8 @@ try:
             direct_home = context.wait_for_event("page", timeout=3000)
             direct_home.wait_for_load_state()
             assert direct_home.url == base + "/home", direct_home.url
-            direct_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
-
-            toggle_option("#siteShortcutFocusSearch", False)
-            page.bring_to_front()
-            page.reload()
-            page.wait_for_timeout(500)
-            page.keyboard.press("P")
-            unfocused_home = context.wait_for_event("page", timeout=3000)
-            unfocused_home.wait_for_load_state()
-            assert unfocused_home.url == base + "/home", unfocused_home.url
-            unfocused_home.wait_for_timeout(500)
-            assert not unfocused_home.evaluate("() => document.activeElement?.id === 'query'")
+            direct_home.wait_for_timeout(500)
+            assert not direct_home.evaluate("() => document.activeElement?.id === 'query'")
 
             toggle_option("#siteShortcutDirectHome", False)
             page.bring_to_front()
@@ -209,6 +218,25 @@ try:
             page.keyboard.press("P")
             page.wait_for_timeout(2300)
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
+
+            fill_option("#keyMappings", "unmapAll\nmapKey <c-g:n> <v-open>\n"
+                        "run <v-open>zz <v-ask>zz\n"
+                        "run <v-ask>zz Vomnibar.activateInNewTab keyword=\"zz\" engines=\"search\"\n")
+            assert options.locator("#saveOptions").is_enabled()
+            options.locator("#saveOptions").click(force=True)
+            options.wait_for_timeout(400)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("Control+g")
+            page.keyboard.type("zz")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Space")
+            exact_shortcut_home = opened.value
+            assert exact_shortcut_home.url == base + "/home", exact_shortcut_home.url
+            exact_shortcut_home.wait_for_timeout(500)
+            assert not exact_shortcut_home.evaluate("() => document.activeElement?.id === 'query'")
             print("Site-shortcut options, Space navigation, and delay settings passed.")
             context.close()
 finally:

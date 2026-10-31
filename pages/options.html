@@ -147,6 +147,7 @@ shortcut userCustomized1 command="goBack"
       <tr>
         <td class="caption">Site kısayolları</td>
         <td>
+          <div><strong>Boş Vomnibar</strong></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutIdleHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
@@ -160,6 +161,7 @@ shortcut userCustomized1 command="goBack"
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
               >Boş Vomnibar'da Space ile hemen siteye git</span>
           </label></div>
+          <div><strong>Seçili metin</strong></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutSelectedPrompt" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
@@ -173,20 +175,18 @@ shortcut userCustomized1 command="goBack"
           <div><label>Seçili metinde bekleme süresi (1–10 saniye)
             <input id="siteShortcutSelectedAutoSearchSeconds" type="number" min="1" max="10" step="1" data-model="Number" />
           </label></div>
+          <div><strong>Ayrı ana sayfa kısayolu</strong></div>
           <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
             <input id="siteShortcutDirectHome" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
               >Ctrl+Shift+G ve site koduyla doğrudan siteye git</span>
           </label></div>
-          <div><label class="booleanOption" tabindex="-1" aria-hidden="true">
-            <input id="siteShortcutFocusSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-            <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-              >Ana sayfa açılınca sitenin arama kutusuna odaklan</span>
-          </label></div>
         </td>
         <td class="help"><div class="help-inner">
           Bu anahtarlar özel site kodlarını etkiler. Bekleme ve Space ayrı çalışır.
           Önceki boş Vomnibar davranışı için ikisini de kapatabilirsin.
+          Seçili metin zamanlayıcısı yalnızca metni Vomnibar'da gösterme açıkken çalışır.
+          Ana sayfa açıldığında arama kutusuna otomatik odaklanılmaz.
         </div></td>
       </tr>
       <tr>

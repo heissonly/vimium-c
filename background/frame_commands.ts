@@ -1,7 +1,7 @@
 import {
   cPort, cRepeat, get_cOptions, set_cPort, set_cOptions, set_cRepeat, framesForTab_, findCSS_, cKey, reqH_, runOnTee_,
   curTabId_, settingsCache_, OnChrome, visualWordsRe_, CurCVer_, OnEdge, OnFirefox, substitute_, CONST_, set_runOnTee_,
-  curWndId_, vomnibarPage_f, vomnibarBgOptions_, replaceTeeTask_, blank_, offscreenPort_, teeTask_,
+  curWndId_, vomnibarPage_f, vomnibarBgOptions_, replaceTeeTask_, blank_, offscreenPort_, teeTask_, searchEngines_,
   curIncognito_, OnOther_, keyToCommandMap_, Origin2_, CurFFVer_
 } from "./store"
 import * as BgUtils_ from "./utils"
@@ -272,6 +272,21 @@ export const showVomnibar = (forceInner?: boolean): void => {
     k: BgUtils_.getOmniSecret_(true),
     h: vomnibarBgOptions_.maxBoxHeight_,
   }), get_cOptions<C.showVomnibar, true>()) as CmdOptions[kFgCmd.vomnibar] & SafeObject
+  if (options.keyword && options.engines === "search" && !options.url && !options.query
+      && !options.autoHomeUrl) {
+    const pattern = searchEngines_.map.get(options.keyword)
+    if (pattern) {
+      const parsedHome = !pattern.blank_ && BgUtils_.safeParseURL_(pattern.url_)
+      const home = pattern.blank_ || (!pattern.url_.includes("%s") && !pattern.url_.includes("$s")
+          ? pattern.url_ : parsedHome ? parsedHome.origin + "/" : "")
+      if (home) {
+        options.autoHomeUrl = settingsCache_.siteShortcutIdleHome || settingsCache_.siteShortcutSpaceHome ? home : null
+        options.autoHomeOnSpace = settingsCache_.siteShortcutSpaceHome
+        options.autoSubmitMs = settingsCache_.siteShortcutIdleHome
+            ? Math.max(1, Math.min(10, settingsCache_.siteShortcutIdleHomeSeconds)) * 1000 : null
+      }
+    }
+  }
   if (options.icase == null) {
     if (vomnibarBgOptions_.actions.includes("icase")) { options.icase = true }
   }

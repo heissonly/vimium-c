@@ -7,8 +7,8 @@ import {
 import * as BgUtils_ from "./utils"
 import {
   PopWindow, InfoToCreateMultiTab, getGroupId, selectTab, tabsUpdate, isRefusingIncognito_,
-  selectFrom, selectWnd, getCurTab, runtimeError_, getTabUrl, getCurWnd, Window, Tabs_, tabsGet,
-  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_, executeScript_
+  selectFrom, selectWnd, getCurTab, runtimeError_, getTabUrl, getCurWnd, Window, Tabs_,
+  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_
 } from "./browser"
 import {
   convertToUrl_, createSearchUrl_, hasUsedKeyword_, lastUrlType_, quotedStringRe_, reformatURL_, resetLastUrlType_
@@ -163,53 +163,8 @@ const onEvalUrl_ = (workType: Urls.WorkType, options: KnownOptions<C.openUrl>, t
   }
 }
 
-const focusSearchWhenReady = (tabId: number): void => {
-  const until = Date.now() + 10000
-  const waitForTab = (): void => {
-    tabsGet(tabId, (tab): void => {
-      if (!tab || !tab.active) { return runtimeError_() }
-      if (tab.status !== "complete") {
-        Date.now() < until && setTimeout(waitForTab, 150)
-        return runtimeError_()
-      }
-      executeScript_(tabId, 0, null, (): void => {
-        const doc = (globalThis as typeof globalThis & { document: Document }).document
-        const selectors = [
-          'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
-          'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
-          'input[name="q"]', 'input[placeholder*="search" i]', 'input[aria-label*="search" i]'
-        ]
-        const started = Date.now()
-        const timer = setInterval((): void => {
-          const active = doc.activeElement
-          if (Date.now() - started > 10000 || !doc.hasFocus()
-              || active && active !== doc.body && active !== doc.documentElement && active.matches
-                && active.matches('input, textarea, [contenteditable="true"]')) {
-            clearInterval(timer)
-            return
-          }
-          for (const selector of selectors) {
-            const el = doc.querySelector(selector) as HTMLInputElement | null
-            if (el && !el.disabled && !el.readOnly && el.getClientRects().length
-                && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
-              el.focus({ preventScroll: true })
-              if (doc.activeElement === el) { clearInterval(timer) }
-              return
-            }
-          }
-        }, 150)
-      })
-      return runtimeError_()
-    })
-  }
-  waitForTab()
-}
-
 const runNextIf = (succeed: boolean | Tab | Window | undefined, options: OpenUrlOptions | Req.FallbackOptions
     , result?: Pick<Tab, "id"> | null | false): void => {
-  if (succeed && (options as OpenUrlOptions).focusSearch && result && typeof result === "object") {
-    focusSearchWhenReady(result.id)
-  }
   succeed ? runNextOnTabLoaded(options, result) : runNextCmdBy(0, options as OpenUrlOptions & Req.FallbackOptions)
 }
 
@@ -849,8 +804,6 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
         + (request.t === "last-window" ? ReuseType.OFFSET_LAST_WINDOW : 0)
   opts.reuse = reuse
   opts.window = o2.w
-  if (request.x && settingsCache_.siteShortcutFocusSearch
-      && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
       && rawKeyword && searchEngines_.map.has(rawKeyword)
       && ((request.n as CmdOptions[kFgCmd.autoOpen]).homeOnly || !url.trim()
@@ -863,9 +816,6 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     if (homeOnly && home) {
       opts.url_f = home
       opts.opener = o2.o !== false
-      if (settingsCache_.siteShortcutFocusSearch && (home.startsWith("https:") || home.startsWith("http:"))) {
-        opts.focusSearch = true
-      }
     } else {
       set_cRepeat(1)
       const query = !homeOnly && url.trim()
