@@ -308,7 +308,7 @@ set_contentCommands_([
       OnEdge || filterOutInert(visibleInputs)
     }
     let sel = visibleInputs.length, firstInput = visibleInputs[0]
-    if (sel < 2) {
+    if (sel < 2 || options.firstMatch) {
       exitInputHint();
       sel ? selectOrClick(firstInput[0], firstInput[1], true).then((): void => {
         runFallbackKey(options, options.verify === !1 || insert_Lock_() || deepActiveEl_unsafe_()

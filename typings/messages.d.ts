@@ -491,6 +491,8 @@ interface CmdOptions {
     flash?: boolean;
     reachable?: boolean | number; // default to true
     prefer?: string;
+    /** Focus the first matching visible input without showing input hints. */
+    firstMatch?: boolean;
   } & CSSOptions & Req.FallbackOptions
   [kFgCmd.editText]: {
     dom?: boolean;

@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = b'<html><body><input type="text" id="other"><input type="search" id="query"><span>alpha</span></body></html>'
+        body = b'<html><body><input type="text" id="other"><input type="search" id="query"><input type="search" id="secondary"><span>alpha</span></body></html>'
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -226,9 +226,9 @@ try:
             assert len([p for p in context.pages if p.url == base + "/home"]) == home_count
 
             fill_option("#keyMappings", "unmapAll\nmapKey <c-g:n> <v-open>\n"
-                        "map f focusInput match=\"input[type=search]\"\n"
+                        "map f focusInput match=\"input[type=search]\" firstMatch=true\n"
                         "run <v-open>zz <v-ask>zz\n"
-                        "run <v-open>f focusInput match=\"input[type=search],input[name=search_query],input[name=q],[role=searchbox]\"\n"
+                        "run <v-open>f focusInput match=\"input[type=search],input[name=search_query],input[name=q],[role=searchbox]\" firstMatch=true\n"
                         "run <v-ask>zz Vomnibar.activateInNewTab keyword=\"zz\" engines=\"search\"\n")
             assert options.locator("#saveOptions").is_enabled()
             options.locator("#saveOptions").click(force=True)
