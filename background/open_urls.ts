@@ -8,7 +8,7 @@ import * as BgUtils_ from "./utils"
 import {
   PopWindow, InfoToCreateMultiTab, getGroupId, selectTab, tabsUpdate, isRefusingIncognito_,
   selectFrom, selectWnd, getCurTab, runtimeError_, getTabUrl, getCurWnd, Window, Tabs_, tabsGet,
-  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_, executeScript_
+  Windows_, tabsCreate, openMultiTabs, selectWndIfNeed, makeWindow, browser_, Q_
 } from "./browser"
 import {
   convertToUrl_, createSearchUrl_, hasUsedKeyword_, lastUrlType_, quotedStringRe_, reformatURL_, resetLastUrlType_
@@ -163,43 +163,44 @@ const onEvalUrl_ = (workType: Urls.WorkType, options: KnownOptions<C.openUrl>, t
   }
 }
 
+const focusSearchInPage = (): boolean => {
+  const doc = (globalThis as typeof globalThis & { document: Document }).document, active = doc.activeElement
+  if (doc.hasFocus && !doc.hasFocus()) { return false }
+  if (active && active.matches && active.matches('input, textarea, [contenteditable="true"]')) { return true }
+  const selectors = [
+    'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
+    'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
+    'input[name="q"]', 'input[placeholder*="search" i]', 'input[aria-label*="search" i]'
+  ]
+  for (const selector of selectors) {
+    const el = doc.querySelector(selector) as HTMLInputElement | null
+    if (el && !el.disabled && !el.readOnly && el.getClientRects().length
+        && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
+      el.focus({ preventScroll: true })
+      if (doc.activeElement === el) { return true }
+    }
+  }
+  return false
+}
+
 const focusSearchWhenReady = (tabId: number): void => {
-  const until = Date.now() + 10000
+  const until = Date.now() + 20000
+  const retry = (): void => { Date.now() < until && setTimeout(waitForTab, 400) }
   const waitForTab = (): void => {
     tabsGet(tabId, (tab): void => {
-      if (!tab || !tab.active) { return runtimeError_() }
-      if (tab.status !== "complete") {
-        Date.now() < until && setTimeout(waitForTab, 150)
-        return runtimeError_()
+      if (runtimeError_() || !tab) { return }
+      if (!tab.active || tab.status !== "complete") { retry(); return }
+      if (Build.MV3) {
+        browser_.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: focusSearchInPage }, results => {
+          const failed = runtimeError_()
+          if (failed || !results || !results[0] || !results[0].result) { retry() }
+        })
+      } else {
+        Tabs_.executeScript(tabId, { code: `(${focusSearchInPage.toString()})()`, frameId: 0 }, results => {
+          const failed = runtimeError_()
+          if (failed || !results || !results[0]) { retry() }
+        })
       }
-      executeScript_(tabId, 0, null, (): void => {
-        const doc = (globalThis as typeof globalThis & { document: Document }).document
-        const selectors = [
-          'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
-          'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
-          'input[name="q"]', 'input[placeholder*="search" i]', 'input[aria-label*="search" i]'
-        ]
-        const started = Date.now()
-        const timer = setInterval((): void => {
-          const active = doc.activeElement
-          if (Date.now() - started > 10000 || !doc.hasFocus()
-              || active && active !== doc.body && active !== doc.documentElement && active.matches
-                && active.matches('input, textarea, [contenteditable="true"]')) {
-            clearInterval(timer)
-            return
-          }
-          for (const selector of selectors) {
-            const el = doc.querySelector(selector) as HTMLInputElement | null
-            if (el && !el.disabled && !el.readOnly && el.getClientRects().length
-                && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
-              el.focus({ preventScroll: true })
-              if (doc.activeElement === el) { clearInterval(timer) }
-              return
-            }
-          }
-        }, 150)
-      })
-      return runtimeError_()
     })
   }
   waitForTab()
