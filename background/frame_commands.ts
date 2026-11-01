@@ -281,8 +281,12 @@ export const showVomnibar = (forceInner?: boolean): void => {
           ? pattern.url_ : parsedHome ? parsedHome.origin + "/" : "")
       if (home) {
         const delay = Math.max(0, Math.min(10, settingsCache_.siteShortcutDelaySeconds))
+        const amazonHelpHome = "https://www.amazon.de/hz/contact-us/foresight/hubgateway"
+        const shortcutHome = home === amazonHelpHome || home === amazonHelpHome + "/"
+            ? amazonHelpHome + "#vcq=%20" : home
         options.autoHomeUrl = delay || settingsCache_.siteShortcutSpaceHome || settingsCache_.siteShortcutFocusHome
-            ? home : null
+            || shortcutHome !== home
+            ? shortcutHome : null
         options.autoHomeOnSpace = settingsCache_.siteShortcutSpaceHome
         options.autoSubmitMs = delay ? delay * 1000 : null
       }
