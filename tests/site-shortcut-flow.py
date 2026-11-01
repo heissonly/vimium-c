@@ -16,6 +16,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path.startswith('/late-home') else
                 b'<html><body><input name="filter_name" style="display:none"><input name="filter_name" id="book-search" placeholder="kitap adi, yazar veya yayinevi ara"></body></html>'
                 if self.path.startswith('/book-home') else
+                b'<html><body><input type="text" id="other" autofocus><input type="search" id="query"></body></html>'
+                if self.path.startswith('/autofocus-home') else
                 b'<html><body><input type="text" id="other"><input type="search" id="query"><input type="search" id="secondary"><span>alpha</span></body></html>')
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -230,6 +232,16 @@ try:
             page.keyboard.press("P")
             book_home = context.wait_for_event("page", timeout=3000)
             book_home.wait_for_function("document.activeElement?.id === 'book-search'", timeout=5000)
+            fill_option("#searchEngines", f"zz: {base}/search?q=%s blank={base}/autofocus-home Test")
+            assert options.locator("#saveOptions").is_enabled()
+            options.locator("#saveOptions").click(force=True)
+            options.wait_for_timeout(400)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("P")
+            autofocus_home = context.wait_for_event("page", timeout=3000)
+            autofocus_home.wait_for_function("document.activeElement?.id === 'query'", timeout=5000)
             fill_option("#searchEngines", f"zz: {base}/search?q=%s blank={base}/home Test")
             assert options.locator("#saveOptions").is_enabled()
             options.locator("#saveOptions").click(force=True)

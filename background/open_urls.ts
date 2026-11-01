@@ -166,7 +166,8 @@ const onEvalUrl_ = (workType: Urls.WorkType, options: KnownOptions<C.openUrl>, t
 const focusSearchInPage = (): boolean => {
   const doc = (globalThis as typeof globalThis & { document: Document }).document, active = doc.activeElement
   if (doc.hasFocus && !doc.hasFocus()) { return false }
-  if (active && active.matches && active.matches('input, textarea, [contenteditable="true"]')) { return true }
+  if (active && active.matches && active.matches('input, textarea, [contenteditable="true"]')
+      && ((active as HTMLInputElement).value || active.textContent && active.textContent.trim())) { return true }
   const selectors = [
     'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
     'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
