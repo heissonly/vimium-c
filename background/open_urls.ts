@@ -170,14 +170,19 @@ const focusSearchInPage = (): boolean => {
   const selectors = [
     'input[name="search_query"]', 'input[type="search"]', '[role="searchbox"]',
     'input#searchInput', 'input#twotabsearchtextbox', 'form[role="search"] input',
-    'input[name="q"]', 'input[placeholder*="search" i]', 'input[aria-label*="search" i]'
+    'input[name="q"]', 'input[name="filter_name"]',
+    'input[placeholder*="search" i]', 'input[aria-label*="search" i]',
+    'input[placeholder*="kitap adı" i]', 'input[aria-label*="kitap adı" i]'
   ]
   for (const selector of selectors) {
-    const el = doc.querySelector(selector) as HTMLInputElement | null
-    if (el && !el.disabled && !el.readOnly && el.getClientRects().length
-        && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
-      el.focus({ preventScroll: true })
-      if (doc.activeElement === el) { return true }
+    const candidates = doc.querySelectorAll(selector) as NodeListOf<HTMLInputElement>
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i]
+      if (!el.disabled && !el.readOnly && el.getClientRects().length
+          && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
+        el.focus({ preventScroll: true })
+        if (doc.activeElement === el) { return true }
+      }
     }
   }
   return false
