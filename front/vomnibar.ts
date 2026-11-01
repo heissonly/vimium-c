@@ -1047,8 +1047,11 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
           + (event.shiftKey || keyCode === kKeyCode.shiftKey ? KeyStat.shiftKey : 0)
       if (!a.isActive_) { return }
       a.lastKey_ = kKeyCode.None
-      a.onEnter_(key, (typeof key2 === "string" ? key2 === "a-" + kChar.enter : key2 === KeyStat.altKey)
-          ? !a.selection_ && a.isSelOriginal_ ? -1 : a.selection_ : null)
+      const enterHome = key === kChar.enter && key2 === 0 && !!a.options_.autoHomeUrl
+          && document.activeElement === a.input_ && a.input_.value.trim() === a.options_.keyword
+      a.onEnter_(enterHome ? true : key, enterHome ? -1
+          : (typeof key2 === "string" ? key2 === "a-" + kChar.enter : key2 === KeyStat.altKey)
+              ? !a.selection_ && a.isSelOriginal_ ? -1 : a.selection_ : null)
     }
   },
   parseClickEventAs_ (event: KeyStat): ReuseType {

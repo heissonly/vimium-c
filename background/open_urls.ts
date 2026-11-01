@@ -880,7 +880,8 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       replaceCmdOptions<C.showVomnibar>({ keyword: rawKeyword, engines: "search", newtab: true
           , query: query || null
           , autoSubmitMs: delay && (query || home) ? delay * 1000 : null
-          , autoHomeUrl: !query && (delay || settingsCache_.siteShortcutSpaceHome)
+          , autoHomeUrl: !query && (delay || settingsCache_.siteShortcutSpaceHome
+              || settingsCache_.siteShortcutFocusHome)
               ? home : null
           , autoHomeOnSpace: !query && settingsCache_.siteShortcutSpaceHome && !!home })
       showVomnibar()

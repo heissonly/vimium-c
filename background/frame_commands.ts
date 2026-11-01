@@ -281,7 +281,8 @@ export const showVomnibar = (forceInner?: boolean): void => {
           ? pattern.url_ : parsedHome ? parsedHome.origin + "/" : "")
       if (home) {
         const delay = Math.max(0, Math.min(10, settingsCache_.siteShortcutDelaySeconds))
-        options.autoHomeUrl = delay || settingsCache_.siteShortcutSpaceHome ? home : null
+        options.autoHomeUrl = delay || settingsCache_.siteShortcutSpaceHome || settingsCache_.siteShortcutFocusHome
+            ? home : null
         options.autoHomeOnSpace = settingsCache_.siteShortcutSpaceHome
         options.autoSubmitMs = delay ? delay * 1000 : null
       }

@@ -105,6 +105,15 @@ try:
             assert prompt_home.url == base + "/home", prompt_home.url
             prompt_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
 
+            page.bring_to_front()
+            page.keyboard.press("q")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Enter")
+            enter_home = opened.value
+            assert enter_home.url == base + "/home", enter_home.url
+            enter_home.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+
             set_seconds(10)
             page.bring_to_front()
             page.reload()
@@ -265,6 +274,19 @@ try:
             unfocused_home.wait_for_timeout(500)
             assert not unfocused_home.evaluate("() => document.activeElement?.id === 'query'")
 
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("q")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Enter")
+            unfocused_enter_home = opened.value
+            unfocused_enter_home.wait_for_load_state()
+            assert unfocused_enter_home.url == base + "/home", unfocused_enter_home.url
+            unfocused_enter_home.wait_for_timeout(500)
+            assert not unfocused_enter_home.evaluate("() => document.activeElement?.id === 'query'")
+
             options.bring_to_front()
             options.keyboard.press("Escape")
             options.locator("#siteShortcutFocusHome + span").click()
@@ -278,6 +300,22 @@ try:
             page.keyboard.press("P")
             focused_again = context.wait_for_event("page", timeout=3000)
             focused_again.wait_for_function("document.activeElement?.id === 'query'", timeout=3000)
+
+            toggle_option("#siteShortcutDirectHome", False)
+            toggle_option("#siteShortcutSpaceHome", False)
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Enter")
+            enter_without_timer_or_space = opened.value
+            assert enter_without_timer_or_space.url == base + "/home", enter_without_timer_or_space.url
+            enter_without_timer_or_space.wait_for_function(
+                "document.activeElement?.id === 'query'", timeout=3000)
+            toggle_option("#siteShortcutDirectHome", True)
+            toggle_option("#siteShortcutSpaceHome", True)
             toggle_option("#siteShortcutFocusHome", False)
 
             toggle_option("#siteShortcutDirectHome", False)
