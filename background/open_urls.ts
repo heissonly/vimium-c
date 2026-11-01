@@ -165,9 +165,8 @@ const onEvalUrl_ = (workType: Urls.WorkType, options: KnownOptions<C.openUrl>, t
 
 const focusSearchInPage = (): boolean => {
   const doc = (globalThis as typeof globalThis & { document: Document }).document, active = doc.activeElement
-  const path = doc.location.pathname
-  if (doc.location.hostname === "www.amazon.de" && (path === "/hz/contact-us/foresight/hubgateway"
-      || path === "/hz/contact-us/foresight/hubgateway/")) { return true }
+  if (doc.location.hostname === "www.amazon.de"
+      && doc.location.pathname.startsWith("/hz/contact-us/foresight/hubgateway")) { return true }
   if (doc.hasFocus && !doc.hasFocus()) { return false }
   if (active && active.matches && active.matches('input, textarea, [contenteditable="true"]')
       && ((active as HTMLInputElement).value || active.textContent && active.textContent.trim())) { return true }
@@ -863,7 +862,9 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
   const isAmazonHelpHome = (candidate: string): boolean => candidate === amazonHelpHome
       || candidate === amazonHelpHome + "/" || candidate.startsWith(amazonHelpHome + "#")
       || candidate.startsWith(amazonHelpHome + "?")
-  if (request.x && settingsCache_.siteShortcutFocusHome && !isAmazonHelpHome(url)
+  const isAmazonHelpFlow = (candidate: string): boolean => isAmazonHelpHome(candidate)
+      || candidate.startsWith(amazonHelpHome + "-")
+  if (request.x && settingsCache_.siteShortcutFocusHome && !isAmazonHelpFlow(url)
       && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
       && rawKeyword && searchEngines_.map.has(rawKeyword)
@@ -878,7 +879,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     if (homeOnly && shortcutHome) {
       opts.url_f = shortcutHome
       opts.opener = o2.o !== false
-      if (settingsCache_.siteShortcutFocusHome && !isAmazonHelpHome(shortcutHome)
+      if (settingsCache_.siteShortcutFocusHome && !isAmazonHelpFlow(shortcutHome)
           && (shortcutHome.startsWith("https:") || shortcutHome.startsWith("http:"))) {
         opts.focusSearch = true
       }
