@@ -6,6 +6,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -200,6 +201,30 @@ try:
             page.keyboard.press("p")
             page.wait_for_timeout(3400)
             assert len([p for p in context.pages if p.url == base + "/search?q=alpha"]) == 1
+
+            page.reload()
+            page.wait_for_timeout(500)
+            page.locator("span").evaluate("el => { const range = document.createRange(); range.selectNodeContents(el); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }")
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            prompt = next(frame for frame in page.frames if "vomnibar.html" in frame.url)
+            assert prompt.locator("#input").evaluate(
+                "el => [el.value, el.selectionStart, el.selectionEnd]"
+            ) == ["zz alpha ", 9, 9]
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Space")
+            assert opened.value.url == base + "/search?q=alpha", opened.value.url
+
+            page.bring_to_front()
+            page.reload()
+            page.wait_for_timeout(500)
+            page.locator("span").evaluate("el => { const range = document.createRange(); range.selectNodeContents(el); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); }")
+            page.keyboard.press("p")
+            page.wait_for_timeout(400)
+            page.keyboard.type("beta")
+            with context.expect_page(timeout=3000) as opened:
+                page.keyboard.press("Enter")
+            assert parse_qs(urlparse(opened.value.url).query).get("q") == ["alpha beta"]
 
             toggle_option("#siteShortcutSelectedPrompt", False)
             page.bring_to_front()

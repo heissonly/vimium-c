@@ -889,6 +889,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       const delay = Math.max(0, Math.min(10, settingsCache_.siteShortcutDelaySeconds))
       replaceCmdOptions<C.showVomnibar>({ keyword: rawKeyword, engines: "search", newtab: true
           , query: query || null
+          , selectedQueryOnSpace: query || null
           , autoSubmitMs: delay && (query || shortcutHome) ? delay * 1000 : null
           , autoHomeUrl: !query && (delay || settingsCache_.siteShortcutSpaceHome
               || settingsCache_.siteShortcutFocusHome || shortcutHome !== home)

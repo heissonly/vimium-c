@@ -440,6 +440,8 @@ declare namespace VomnibarNS {
     /** Automatically open the site's home page if the prompt stays untouched. */
     autoHomeUrl?: string | null
     autoHomeOnSpace?: boolean
+    /** The pre-filled site query that Space submits without adding another space. */
+    selectedQueryOnSpace?: string | null
     /** known url */ u?: string | null | undefined
     urlSedKeys?: "sedKeys" | null
     exitOnClick?: boolean;

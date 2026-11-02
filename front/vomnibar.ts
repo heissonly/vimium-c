@@ -177,7 +177,13 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     }
     if (keyword && (!search || !search.c)) {
       start = (start || 0) + keyword.length + 1;
-      a.reset_(keyword + " " + url, start, start + url.length)
+      if (options.selectedQueryOnSpace) {
+        options.selectedQueryOnSpace = url
+        url += " "
+        a.reset_(keyword + " " + url, start + url.length, start + url.length)
+      } else {
+        a.reset_(keyword + " " + url, start, start + url.length)
+      }
     } else {
       a.reset_(url)
     }
@@ -1610,13 +1616,16 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     if (Build.MinCVer >= BrowserVer.Min$Event$$IsTrusted || !(Build.BTypes & BrowserType.Chrome) ? !event.isTrusted
         : event.isTrusted !== true && !(event.isTrusted == null && event instanceof KeyboardEvent)) { return; }
     const a = Vomnibar_
+    const selectedQuery = a.options_.selectedQueryOnSpace
+    const selectedQueryReady = !!selectedQuery && a.input_.value === a.options_.keyword + " " + selectedQuery + " "
+        && a.input_.selectionStart === a.input_.value.length && a.input_.selectionEnd === a.input_.value.length
     if (event.type === "keydown" && event.key === " " && !event.ctrlKey && !event.altKey && !event.metaKey
-        && !event.shiftKey && !event.repeat && !a.isInputComposing_ && a.options_.autoHomeOnSpace
-        && a.options_.autoHomeUrl && document.activeElement === a.input_
-        && a.input_.value.trim() === a.options_.keyword) {
+        && !event.shiftKey && !event.repeat && !a.isInputComposing_ && document.activeElement === a.input_
+        && (selectedQueryReady || a.options_.autoHomeOnSpace && a.options_.autoHomeUrl
+            && a.input_.value.trim() === a.options_.keyword)) {
       a.cancelAutoSubmit_()
       VUtils_.Stop_(event, true)
-      a.onEnter_(true, -1)
+      a.onEnter_(true, selectedQueryReady ? undefined : -1)
       return
     }
     Vomnibar_.cancelAutoSubmit_()
