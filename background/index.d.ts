@@ -320,6 +320,7 @@ declare namespace SettingsNS {
     siteShortcutSelectedPrompt: boolean;
     siteShortcutDirectHome: boolean;
     siteShortcutFocusHome: boolean;
+    siteShortcutRules: string;
     showActionIcon: boolean;
     showInIncognito: boolean;
     titleIgnoreList: string

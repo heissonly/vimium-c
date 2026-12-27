@@ -610,6 +610,38 @@ const openUrls = (tabs: [Tab] | [] | undefined): void => {
   openUrlInNewTab(urls, reuse, options, tabs)
 }
 
+interface SiteShortcutRule {
+  reuse?: boolean
+  reload?: boolean
+  focus?: boolean
+}
+
+let cachedShortcutRulesRaw_ = ""
+let cachedShortcutRulesMap_: Dict<SiteShortcutRule> = BgUtils_.safeObj_()
+
+const getSiteShortcutRule = (keyword: string): SiteShortcutRule | undefined => {
+  if (!keyword) { return undefined }
+  const raw = settingsCache_.siteShortcutRules || ""
+  if (raw !== cachedShortcutRulesRaw_) {
+    cachedShortcutRulesRaw_ = raw
+    cachedShortcutRulesMap_ = BgUtils_.safeObj_()
+    if (raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw) as Dict<SiteShortcutRule> | null
+        if (parsed && typeof parsed === "object") {
+          for (const key in parsed) {
+            const item = parsed[key]
+            if (item && typeof item === "object") {
+              cachedShortcutRulesMap_[key] = item
+            }
+          }
+        }
+      } catch { /* ignore invalid JSON */ }
+    }
+  }
+  return cachedShortcutRulesMap_[keyword]
+}
+
 const shortcutReuseGroup = (rawUrl: string): string => {
   const parsed = BgUtils_.safeParseURL_(rawUrl)
   if (!parsed) { return "" }
@@ -640,10 +672,12 @@ const shortcutReuseGroup = (rawUrl: string): string => {
 
 const tryReuseAndReload = (url: string, reuse: ReuseType, options: KnownOptions<C.openUrl>
     , tabs?: [Tab] | []): boolean => {
-  if (!(options as { reuseSite?: boolean }).reuseSite) { return false }
+  const reuseOpts = options as { reuseSite?: boolean; reloadSite?: boolean }
+  if (!reuseOpts.reuseSite) { return false }
   if (reuse !== ReuseType.newFg) { return false }
   const group = shortcutReuseGroup(url)
   if (!group) { return false }
+  const shouldReload = !!reuseOpts.reloadSite
   Tabs_.query(curWndId_ >= 0 ? { windowId: curWndId_ } : { lastFocusedWindow: true }, (allTabs): void => {
     const matched = (allTabs || []).filter(tab => shortcutReuseGroup(getTabUrl(tab)) === group)
     if (!matched.length) {
@@ -662,7 +696,10 @@ const tryReuseAndReload = (url: string, reuse: ReuseType, options: KnownOptions<
       runNextIf(finalTab, options, finalTab)
       return runtimeError_()
     }
-    if (sameUrl) {
+    if (!shouldReload) {
+      selectTab(target.id)
+      runNextIf(target, options, target)
+    } else if (sameUrl) {
       selectTab(target.id)
       Tabs_.reload(target.id, (): void => {
         runNextIf(target, options, target)
@@ -931,8 +968,15 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       || candidate.startsWith(amazonHelpHome + "?")
   const isAmazonHelpFlow = (candidate: string): boolean => isAmazonHelpHome(candidate)
       || candidate.startsWith(amazonHelpHome + "-")
-  if (request.z) { (opts as { reuseSite?: boolean }).reuseSite = true }
-  if (request.x && settingsCache_.siteShortcutFocusHome && !isAmazonHelpFlow(url)
+  const shortcutKw = typeof request.z === "string" ? request.z : (request.sk || rawKeyword)
+  const shortcutRule = getSiteShortcutRule(shortcutKw)
+  const shouldFocusHome = shortcutRule && typeof shortcutRule.focus === "boolean"
+      ? shortcutRule.focus : settingsCache_.siteShortcutFocusHome
+  if (request.z && shortcutRule && shortcutRule.reuse) {
+    (opts as { reuseSite?: boolean; reloadSite?: boolean }).reuseSite = true
+    ;(opts as { reuseSite?: boolean; reloadSite?: boolean }).reloadSite = !!shortcutRule.reload
+  }
+  if (request.x && shouldFocusHome && !isAmazonHelpFlow(url)
       && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
       && rawKeyword && searchEngines_.map.has(rawKeyword)
@@ -947,7 +991,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     if (homeOnly && shortcutHome) {
       opts.url_f = shortcutHome
       opts.opener = o2.o !== false
-      if (settingsCache_.siteShortcutFocusHome && !isAmazonHelpFlow(shortcutHome)
+      if (shouldFocusHome && !isAmazonHelpFlow(shortcutHome)
           && (shortcutHome.startsWith("https:") || shortcutHome.startsWith("http:"))) {
         opts.focusSearch = true
       }

@@ -10,6 +10,7 @@
     <script type="module" src="options_defs.js" blocking="render"></script>
     <script type="module" src="options_permissions.js" blocking="render"></script>
     <script type="module" src="options_wnd.js" blocking="render"></script>
+    <script type="module" src="options_shortcuts.js" blocking="render"></script>
     <link rel="stylesheet" href="options.css">
   </head>
 
@@ -175,12 +176,80 @@ shortcut userCustomized1 command="goBack"
             <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
               >Ana sayfa açılınca arama kutusuna odaklan</span>
           </label></div>
+          <textarea id="siteShortcutRules" data-model="Text" style="display: none;"></textarea>
         </td>
         <td class="help"><div class="help-inner">
           Tek süre iki otomatik işlemi yönetir; 0 ikisini de kapatır. Space süreyi beklemez.
           Seçili metin ancak Vomnibar'da gösteriliyorsa otomatik aranır.
           Arama kutusuna odaklanma, ana sayfanın hangi site kısayoluyla açıldığından bağımsızdır.
         </div></td>
+      </tr>
+      <tr>
+        <td colspan="3" class="ss-row">
+          <div id="siteShortcutManager">
+            <div class="ss-header">
+              <div class="ss-title-group">
+                <strong>Site Kısayolları Yöneticisi</strong>
+                <span id="ssCount" class="ss-badge">0</span>
+                <span id="ssStatus" class="ss-status"></span>
+              </div>
+              <div class="ss-controls">
+                <input id="ssSearch" type="search" placeholder="Ara: kısayol, kod, site veya URL..." autocomplete="off" />
+                <button id="ssResetReuseBtn" type="button" class="ss-btn" title="Tüm sitelerde Mevcut sekme seçeneğini kapat">Mevcut Sekmeyi Sıfırla</button>
+                <button id="ssAddBtn" type="button" class="ss-btn ss-btn-primary">+ Yeni Site Ekle</button>
+              </div>
+            </div>
+            <div class="ss-hint">
+              <strong>Space</strong> yalnızca <em>Mevcut sekme</em> işaretli sitelerde açık sekmeye geçer (<em>Yenile</em> işaretliyse sayfayı yeniler, değilse olduğu gibi bırakır). <strong>Shift+Space</strong> her zaman yeni sekme açar. Değişiklikler anında kaydedilir.
+            </div>
+            <div id="ssForm" class="ss-form" hidden>
+              <div id="ssFormTitle" class="ss-form-title">Yeni Site Kısayolu Ekle</div>
+              <div class="ss-form-grid">
+                <label>Tetikleyici (Ctrl+g + ...)
+                  <input id="ssTrigger" type="text" placeholder="örn: ab, me, yt" autocomplete="off" />
+                </label>
+                <label>Kod (keyword)
+                  <input id="ssKeyword" type="text" placeholder="örn: ab" autocomplete="off" />
+                </label>
+                <label>Site Adı (etiket)
+                  <input id="ssLabel" type="text" placeholder="örn: Amazon Bestellung" autocomplete="off" />
+                </label>
+                <label class="ss-span-2">Arama URL (%s ile)
+                  <input id="ssSearchUrl" type="url" placeholder="https://example.com/search?q=%s" autocomplete="off" />
+                </label>
+                <label class="ss-span-2">Ana Sayfa URL (blank=)
+                  <input id="ssBlankUrl" type="url" placeholder="https://example.com/" autocomplete="off" />
+                </label>
+              </div>
+              <div class="ss-form-checks">
+                <label><input id="ssReuse" type="checkbox" /> Mevcut sekme (Space ile açık sekmeye geç)</label>
+                <label><input id="ssReload" type="checkbox" /> Yenile (geçince yenile / ana sayfaya git)</label>
+                <label><input id="ssFocus" type="checkbox" /> Arama kutusuna odaklan</label>
+              </div>
+              <div class="ss-form-actions">
+                <span id="ssFormError" class="ss-err"></span>
+                <button id="ssFormCancel" type="button" class="ss-btn">İptal</button>
+                <button id="ssFormSave" type="button" class="ss-btn ss-btn-primary">Kaydet</button>
+              </div>
+            </div>
+            <div class="ss-table-wrap">
+              <table class="ss-table">
+                <thead>
+                  <tr>
+                    <th class="ss-col-trig">Ctrl+g +</th>
+                    <th class="ss-col-kw">Kod</th>
+                    <th class="ss-col-site">Site / URL</th>
+                    <th class="ss-col-chk" title="Space ile açık sekmeye geç">Mevcut sekme</th>
+                    <th class="ss-col-chk" title="Açık sekmeye geçince yenile">Yenile</th>
+                    <th class="ss-col-chk" title="Ana sayfa açılınca arama kutusuna odaklan">Odak</th>
+                    <th class="ss-col-act">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="ssTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </td>
       </tr>
       <tr>
         <td class="caption caption-2x"><span data-i="37" class="caption-t">Characters used for link hints</span></td>

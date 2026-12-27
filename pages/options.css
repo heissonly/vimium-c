@@ -785,3 +785,222 @@ body {
     border-radius: 0 !important;
   }
 }
+
+/* Site Shortcuts Manager */
+.ss-row {
+  padding-top: 4px !important;
+  padding-bottom: 14px !important;
+}
+#siteShortcutManager {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: rgba(128, 128, 128, 0.05);
+}
+.ss-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.ss-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss-badge {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.2);
+}
+.ss-status {
+  font-size: 12px;
+  font-weight: 500;
+}
+.ss-ok {
+  color: #1a8f4c;
+}
+.ss-err {
+  color: #d93025;
+  font-size: 12px;
+}
+.ss-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#ssSearch {
+  width: 220px;
+  padding: 3px 7px;
+  font-size: 12px;
+  height: 26px;
+  box-sizing: border-box;
+}
+.ss-hint {
+  font-size: 11.5px;
+  opacity: 0.85;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.ss-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  background: transparent;
+  color: inherit;
+}
+.ss-btn:hover {
+  background: rgba(128, 128, 128, 0.14);
+}
+.ss-btn-primary {
+  background: #1a73e8;
+  border-color: #1a73e8;
+  color: #fff;
+}
+.ss-btn-primary:hover {
+  background: #1558b0;
+}
+.ss-btn-del:hover {
+  border-color: #d93025;
+  color: #d93025;
+}
+.ss-form {
+  border: 1px solid rgba(26, 115, 232, 0.45);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: rgba(26, 115, 232, 0.05);
+}
+.ss-form-title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.ss-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ss-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.ss-form-grid input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font-size: 12px;
+  height: 26px;
+}
+.ss-span-2 {
+  grid-column: span 3;
+}
+.ss-form-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.ss-form-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.ss-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ss-table-wrap {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 4px;
+}
+.ss-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.ss-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--vc-panel-background-color, #f3f3f3);
+  border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+  padding: 6px 6px;
+  text-align: left;
+  font-weight: 600;
+  z-index: 1;
+}
+.ss-table tbody td {
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+  vertical-align: middle;
+}
+.ss-table tbody tr {
+  scroll-margin-top: 36px;
+  scroll-margin-bottom: 56px;
+}
+.ss-table tbody tr:hover {
+  background: rgba(128, 128, 128, 0.08);
+}
+.ss-col-trig {
+  width: 72px;
+  white-space: nowrap;
+}
+.ss-col-kw {
+  width: 62px;
+  white-space: nowrap;
+}
+.ss-col-site {
+  max-width: 340px;
+}
+.ss-site-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ss-site-url {
+  font-size: 11px;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 330px;
+}
+.ss-col-chk {
+  width: 72px;
+  text-align: center !important;
+}
+.ss-col-chk input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  margin: 0;
+  vertical-align: middle;
+}
+.ss-col-act {
+  width: 108px;
+  white-space: nowrap;
+  text-align: right !important;
+}
+.ss-col-act .ss-btn {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+  margin-left: 4px;
+}

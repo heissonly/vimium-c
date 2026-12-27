@@ -1012,7 +1012,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     action = a.actionType_ ?? (options.newtab ? ReuseType.newFg : ReuseType.current), https = a.isHttps_,
     navReq: Req.fg<kFgReq.openUrl> | null = useItem && item.s != null && !itemSed && !itemKeyword
         ? null : { H: kFgReq.openUrl, f: false, r: action, x: event === true && !!options.autoHomeUrl || undefined,
-      z: reuseOnSpace || undefined,
+      z: reuseOnSpace ? (options.keyword || true) : undefined,
+      sk: options.keyword || undefined,
       h: useItem ? null : https && ("." + item.u.split("/", 1)[0]).endsWith("." + https[1]) ? https[0] : null,
       u: field && useItem ? field in item ? item[field as keyof typeof item] + "" : "" : item.u,
       o: { i: options.incognito,
