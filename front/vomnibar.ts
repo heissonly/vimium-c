@@ -1630,8 +1630,16 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
             && a.input_.value.trim() === a.options_.keyword)) {
       a.cancelAutoSubmit_()
       VUtils_.Stop_(event, true)
-      a.spaceReuseTab_ = !event.shiftKey
-      a.onEnter_(true, selectedQueryReady ? undefined : -1)
+      const reuseTab = !event.shiftKey && !selectedQueryReady
+      const newSel = selectedQueryReady ? undefined : -1
+      window.onkeyup = (upEvent: KeyboardEvent): void => {
+        if (upEvent.key !== " " && upEvent.keyCode !== kKeyCode.space) { return }
+        window.onkeyup = null as never
+        VUtils_.Stop_(upEvent as KeyboardEventToPrevent, true)
+        if (!a.isActive_) { return }
+        a.spaceReuseTab_ = reuseTab
+        a.onEnter_(true, newSel)
+      }
       return
     }
     Vomnibar_.cancelAutoSubmit_()
