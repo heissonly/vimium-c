@@ -1,4 +1,4 @@
-import { $, nextTick_ } from "./async_bg"
+import { $, nextTick_, prevent_ } from "./async_bg"
 import { Option_ } from "./options_base"
 import { saveBtn_, savedStatus_ } from "./options_defs"
 
@@ -272,6 +272,8 @@ const initSiteShortcutManager = (): void => {
   const searchInput = $<HTMLInputElement>("#ssSearch")
   const addBtn = $<HTMLButtonElement>("#ssAddBtn")
   const resetReuseBtn = $<HTMLButtonElement>("#ssResetReuseBtn")
+  const autoResizeLink = $<HTMLAnchorElement>("#ssAutoResize")
+  const tableWrap = $<HTMLElement>(".ss-table-wrap")
   const statusEl = $<HTMLElement>("#ssStatus")
   const countEl = $<HTMLElement>("#ssCount")
   const formEl = $<HTMLElement>("#ssForm")
@@ -635,6 +637,16 @@ const initSiteShortcutManager = (): void => {
       tr.appendChild(tdFocus)
       tr.appendChild(tdAct)
       tbody.appendChild(tr)
+    }
+  }
+
+  if (autoResizeLink && tableWrap) {
+    const toggleExpand = (): void => {
+      tableWrap.classList.toggle("ss-expanded")
+    }
+    autoResizeLink.onclick = (e): void => { prevent_(e as EventToPrevent); toggleExpand() }
+    autoResizeLink.onkeydown = (e): void => {
+      if (e.key === "Enter" || e.key === " ") { prevent_(e as KeyboardEventToPrevent); toggleExpand() }
     }
   }
 

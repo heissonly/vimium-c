@@ -930,6 +930,10 @@ body {
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 4px;
 }
+.ss-table-wrap.ss-expanded {
+  max-height: none;
+  overflow-y: visible;
+}
 .ss-table {
   width: 100%;
   border-collapse: collapse;
