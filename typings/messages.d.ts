@@ -629,6 +629,7 @@ interface FgReq {
     /** copied */ c?: boolean | "urls" | "any-urls";
     /** https */ h?: boolean | null;
     /** focus the site's search field after an idle shortcut opens its home */ x?: true;
+    /** reuse and reload an existing tab for this site when opened via Space */ z?: true;
     /** a fallback of reuse, in case of `! .o.reuse` */ r?: ReuseType
     /** linkhints .newtab */ t?: HintsNS.Options["newtab"]
   } & Partial<WithHintModeOptions>

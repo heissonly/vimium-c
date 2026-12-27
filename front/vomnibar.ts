@@ -237,6 +237,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   selection_: -1,
   afterHideTimer_: 0,
   autoSubmitTimer_: 0,
+  spaceReuseTab_: false,
   timer_: 0,
   cancelAutoSubmit_ (this: void): void {
     const a = Vomnibar_
@@ -1001,6 +1002,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       return;
     }
     type UrlInfo = SugToExec & Partial<Pick<CompletersNS.Suggestion, "s">>
+    const reuseOnSpace = a.spaceReuseTab_
+    a.spaceReuseTab_ = false
     const useItem = sel >= 0, testUrl = options.testUrl
     const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel]
         : { u: event === true && options.autoHomeUrl || a.input_.value.trim() },
@@ -1009,6 +1012,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     action = a.actionType_ ?? (options.newtab ? ReuseType.newFg : ReuseType.current), https = a.isHttps_,
     navReq: Req.fg<kFgReq.openUrl> | null = useItem && item.s != null && !itemSed && !itemKeyword
         ? null : { H: kFgReq.openUrl, f: false, r: action, x: event === true && !!options.autoHomeUrl || undefined,
+      z: reuseOnSpace || undefined,
       h: useItem ? null : https && ("." + item.u.split("/", 1)[0]).endsWith("." + https[1]) ? https[0] : null,
       u: field && useItem ? field in item ? item[field as keyof typeof item] + "" : "" : item.u,
       o: { i: options.incognito,
@@ -1620,11 +1624,12 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     const selectedQueryReady = !!selectedQuery && a.input_.value === a.options_.keyword + " " + selectedQuery + " "
         && a.input_.selectionStart === a.input_.value.length && a.input_.selectionEnd === a.input_.value.length
     if (event.type === "keydown" && event.key === " " && !event.ctrlKey && !event.altKey && !event.metaKey
-        && !event.shiftKey && !event.repeat && !a.isInputComposing_ && document.activeElement === a.input_
+        && !event.repeat && !a.isInputComposing_ && document.activeElement === a.input_
         && (selectedQueryReady || a.options_.autoHomeOnSpace && a.options_.autoHomeUrl
             && a.input_.value.trim() === a.options_.keyword)) {
       a.cancelAutoSubmit_()
       VUtils_.Stop_(event, true)
+      a.spaceReuseTab_ = !event.shiftKey
       a.onEnter_(true, selectedQueryReady ? undefined : -1)
       return
     }

@@ -610,6 +610,68 @@ const openUrls = (tabs: [Tab] | [] | undefined): void => {
   openUrlInNewTab(urls, reuse, options, tabs)
 }
 
+const shortcutReuseGroup = (rawUrl: string): string => {
+  const parsed = BgUtils_.safeParseURL_(rawUrl)
+  if (!parsed || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) { return "" }
+  const host = (parsed.hostname || "").toLowerCase(), path = (parsed.pathname || "").toLowerCase()
+  if (host === "www.amazon.de" || host === "amazon.de") {
+    if (path.startsWith("/gp/css/order-history") || path.startsWith("/gp/your-account/order-history")
+        || path.startsWith("/your-orders")) { return "amazon-de:orders" }
+    if (path.startsWith("/hz/contact-us")) { return "amazon-de:help" }
+    return "amazon-de:shop"
+  }
+  if (host === "www.google.com" || host === "www.google.de") {
+    if (path.startsWith("/maps")) { return "google:maps" }
+    if (path.startsWith("/finance")) { return "google:finance" }
+    if (path === "/" || path === "/search" || path === "/webhp") { return "google:search" }
+  }
+  return parsed.origin.toLowerCase()
+}
+
+const tryReuseMoveAndReload = (url: string, reuse: ReuseType, options: KnownOptions<C.openUrl>
+    , tabs?: [Tab] | []): boolean => {
+  if (!(options as { reuseSite?: boolean }).reuseSite) { return false }
+  if (reuse !== ReuseType.newFg) { return false }
+  const group = shortcutReuseGroup(url)
+  if (!group) { return false }
+  Tabs_.query({ currentWindow: true }, (allTabs): void => {
+    const matched = (allTabs || []).filter(tab => shortcutReuseGroup(getTabUrl(tab)) === group)
+    if (!matched.length) {
+      tabs ? openUrlInNewTab([url], reuse, options, tabs)
+      : getCurTab(openUrlInNewTab.bind(null, [url], reuse, options))
+      return runtimeError_()
+    }
+    matched.sort((a, b) => {
+      const ca = recencyForTab_.get(a.id), cb = recencyForTab_.get(b.id)
+      return ca ? (cb ? cb - ca : 1) : (cb ? -1 : b.index - a.index)
+    })
+    const target = matched[0], sameUrl = getTabUrl(target) === url
+    const finish = (updatedTab?: Tab): void => {
+      const finalTab = updatedTab || target
+      selectTab(finalTab.id)
+      if (!finalTab.pinned) {
+        Tabs_.move(finalTab.id, { index: -1 }, (): void => runtimeError_())
+      }
+      runNextIf(finalTab, options, finalTab)
+      return runtimeError_()
+    }
+    if (sameUrl) {
+      selectTab(target.id)
+      if (!target.pinned) {
+        Tabs_.move(target.id, { index: -1 }, (): void => runtimeError_())
+      }
+      Tabs_.reload(target.id, (): void => {
+        runNextIf(target, options, target)
+        return runtimeError_()
+      })
+    } else {
+      tabsUpdate(target.id, { url, active: true }, finish)
+    }
+    return runtimeError_()
+  })
+  return true
+}
+
 export const openUrlWithActions = (url: Urls.Url, workType: Urls.WorkType, sed?: boolean, tabs?: [Tab] | []): void => {
   if (typeof url !== "string") { /* empty */ }
   else if (url || workType !== Urls.WorkType.FakeType) {
@@ -671,6 +733,7 @@ export const openUrlWithActions = (url: Urls.Url, workType: Urls.WorkType, sed?:
                 , q: parseOpenPageUrlOptions(options), f: parseFallbackOptions(options)}, tabs)
       : reuse === ReuseType.current || reuse === ReuseType.frame ? /*#__NOINLINE__*/ safeUpdate(options, reuse, url)
       : options.replace ? replaceOrOpenInNewTab(url, reuse, options.replace, options, null, tabs)
+      : tryReuseMoveAndReload(url, reuse, options, tabs) ? 0
       : tabs ? openUrlInNewTab([url], reuse, options, tabs)
       : getCurTab(openUrlInNewTab.bind(null, [url], reuse, options))
 
@@ -864,6 +927,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       || candidate.startsWith(amazonHelpHome + "?")
   const isAmazonHelpFlow = (candidate: string): boolean => isAmazonHelpHome(candidate)
       || candidate.startsWith(amazonHelpHome + "-")
+  if (request.z) { (opts as { reuseSite?: boolean }).reuseSite = true }
   if (request.x && settingsCache_.siteShortcutFocusHome && !isAmazonHelpFlow(url)
       && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
