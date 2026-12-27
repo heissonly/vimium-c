@@ -612,29 +612,39 @@ const openUrls = (tabs: [Tab] | [] | undefined): void => {
 
 const shortcutReuseGroup = (rawUrl: string): string => {
   const parsed = BgUtils_.safeParseURL_(rawUrl)
-  if (!parsed || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) { return "" }
-  const host = (parsed.hostname || "").toLowerCase(), path = (parsed.pathname || "").toLowerCase()
-  if (host === "www.amazon.de" || host === "amazon.de") {
+  if (!parsed) { return "" }
+  const proto = (parsed.protocol || "").toLowerCase()
+  const rawHost = (parsed.hostname || "").toLowerCase()
+  const host = rawHost.startsWith("www.") ? rawHost.slice(4) : rawHost
+  const path = (parsed.pathname || "").toLowerCase()
+  if (proto === "chrome:" || proto === "chrome-extension:" || proto === "file:") {
+    const cleanPath = path.endsWith("/") ? path.slice(0, -1) : path
+    return `${proto}//${host}${cleanPath}`
+  }
+  if (proto !== "https:" && proto !== "http:") { return "" }
+  if (host === "amazon.de") {
     if (path.startsWith("/gp/css/order-history") || path.startsWith("/gp/your-account/order-history")
         || path.startsWith("/your-orders")) { return "amazon-de:orders" }
     if (path.startsWith("/hz/contact-us")) { return "amazon-de:help" }
     return "amazon-de:shop"
   }
-  if (host === "www.google.com" || host === "www.google.de") {
+  if (host === "maps.google.com" || host === "maps.google.de") { return "google:maps" }
+  if (host === "google.com" || host === "google.de") {
     if (path.startsWith("/maps")) { return "google:maps" }
     if (path.startsWith("/finance")) { return "google:finance" }
     if (path === "/" || path === "/search" || path === "/webhp") { return "google:search" }
   }
-  return parsed.origin.toLowerCase()
+  if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) { return "wikipedia" }
+  return `${proto}//${host}${parsed.port ? ":" + parsed.port : ""}`
 }
 
-const tryReuseMoveAndReload = (url: string, reuse: ReuseType, options: KnownOptions<C.openUrl>
+const tryReuseAndReload = (url: string, reuse: ReuseType, options: KnownOptions<C.openUrl>
     , tabs?: [Tab] | []): boolean => {
   if (!(options as { reuseSite?: boolean }).reuseSite) { return false }
   if (reuse !== ReuseType.newFg) { return false }
   const group = shortcutReuseGroup(url)
   if (!group) { return false }
-  Tabs_.query({ currentWindow: true }, (allTabs): void => {
+  Tabs_.query(curWndId_ >= 0 ? { windowId: curWndId_ } : { lastFocusedWindow: true }, (allTabs): void => {
     const matched = (allTabs || []).filter(tab => shortcutReuseGroup(getTabUrl(tab)) === group)
     if (!matched.length) {
       tabs ? openUrlInNewTab([url], reuse, options, tabs)
@@ -649,17 +659,11 @@ const tryReuseMoveAndReload = (url: string, reuse: ReuseType, options: KnownOpti
     const finish = (updatedTab?: Tab): void => {
       const finalTab = updatedTab || target
       selectTab(finalTab.id)
-      if (!finalTab.pinned) {
-        Tabs_.move(finalTab.id, { index: -1 }, (): void => runtimeError_())
-      }
       runNextIf(finalTab, options, finalTab)
       return runtimeError_()
     }
     if (sameUrl) {
       selectTab(target.id)
-      if (!target.pinned) {
-        Tabs_.move(target.id, { index: -1 }, (): void => runtimeError_())
-      }
       Tabs_.reload(target.id, (): void => {
         runNextIf(target, options, target)
         return runtimeError_()
@@ -733,7 +737,7 @@ export const openUrlWithActions = (url: Urls.Url, workType: Urls.WorkType, sed?:
                 , q: parseOpenPageUrlOptions(options), f: parseFallbackOptions(options)}, tabs)
       : reuse === ReuseType.current || reuse === ReuseType.frame ? /*#__NOINLINE__*/ safeUpdate(options, reuse, url)
       : options.replace ? replaceOrOpenInNewTab(url, reuse, options.replace, options, null, tabs)
-      : tryReuseMoveAndReload(url, reuse, options, tabs) ? 0
+      : tryReuseAndReload(url, reuse, options, tabs) ? 0
       : tabs ? openUrlInNewTab([url], reuse, options, tabs)
       : getCurTab(openUrlInNewTab.bind(null, [url], reuse, options))
 
