@@ -704,6 +704,7 @@ const shortcutReuseGroup = (rawUrl: string): string => {
     if (path === "/" || path === "/search" || path === "/webhp") { return "google:search" }
   }
   if (host === "wikipedia.org" || host.endsWith(".wikipedia.org")) { return "wikipedia" }
+  if (host === "ra2.com") { return `ra2:${path.replace(<RegExpOne> /\/+$/, "")}` }
   return `${proto}//${host}${parsed.port ? ":" + parsed.port : ""}`
 }
 

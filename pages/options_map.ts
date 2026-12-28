@@ -154,6 +154,8 @@ interface ParsedTriggerEntry {
   trigger: string
   keyword: string
   directUrl: string
+  directReuse?: boolean
+  directReload?: boolean
   rawCommand: string
   comment: string
 }
@@ -208,6 +210,8 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
           trigger,
           keyword: trigger,
           directUrl: um[1],
+          directReuse: cmdPart.includes("reuseSite=true"),
+          directReload: cmdPart.includes("reloadSite=true"),
           rawCommand: cmdPart,
           comment
         })
@@ -346,10 +350,11 @@ const upsertKeyMappingInText = (text: string, oldTrigger: string, newTrigger: st
 }
 
 const upsertDirectUrlMappingInText = (text: string, oldTrigger: string, newTrigger: string
-    , url: string, label: string): string => {
+    , url: string, label: string, reuse?: boolean, reload?: boolean): string => {
   const comment = label.trim() ? ` #${label.trim()}` : ""
-  const openLine = `run <v-open>${newTrigger} openUrl url="${url}" reuse="newtab"${comment}`
-  const askLine = `run <v-ask>${newTrigger} openUrl url="${url}" reuse="newtab"${comment}`
+  const extra = reuse ? (reload ? " reuseSite=true reloadSite=true" : " reuseSite=true") : ""
+  const openLine = `run <v-open>${newTrigger} openUrl url="${url}" reuse="newtab"${extra}${comment}`
+  const askLine = `run <v-ask>${newTrigger} openUrl url="${url}" reuse="newtab"${extra}${comment}`
 
   let lines = text.split("\n")
   const matchTrig = oldTrigger ? `(?:${escapeRe(oldTrigger)}|${escapeRe(newTrigger)})` : escapeRe(newTrigger)
@@ -524,8 +529,8 @@ const runMapPage = async (): Promise<void> => {
     const isDirect = mfKind.value === "direct-url"
     mfKeyword.disabled = isDirect
     mfSearchUrl.disabled = isDirect
-    mfReuse.disabled = isDirect
-    mfReload.disabled = isDirect || !mfReuse.checked
+    mfReuse.disabled = false
+    mfReload.disabled = !mfReuse.checked
     mfFocus.disabled = isDirect
   }
 
@@ -545,8 +550,8 @@ const runMapPage = async (): Promise<void> => {
       mfSearchUrl.value = item.searchUrl
       mfBlankUrl.value = item.blankUrl
       const r = rules[item.keyword]
-      mfReuse.checked = !!(r && r.reuse)
-      mfReload.checked = !!(r && r.reuse && r.reload)
+      mfReuse.checked = item.kind === "direct-url" ? item.rawCommand.includes("reuseSite=true") : !!(r && r.reuse)
+      mfReload.checked = item.kind === "direct-url" ? item.rawCommand.includes("reloadSite=true") : !!(r && r.reuse && r.reload)
       mfFocus.checked = r && typeof r.focus === "boolean" ? r.focus : globalFocus
     } else {
       editing = null
@@ -708,7 +713,10 @@ const runMapPage = async (): Promise<void> => {
         const toggles = document.createElement("div")
         toggles.className = "toggles"
 
-        if (item.kind === "engine") {
+        if (item.kind === "engine" || item.kind === "direct-url") {
+          const isDir = item.kind === "direct-url"
+          const dirReuse = isDir ? item.rawCommand.includes("reuseSite=true") : isReuse
+          const dirReload = isDir ? (dirReuse && item.rawCommand.includes("reloadSite=true")) : isReload
           const makePill = (text: string, checked: boolean, disabled: boolean, activeCls: string, title: string
               , onChange: (val: boolean, lbl: HTMLLabelElement) => void) => {
             const lbl = document.createElement("label")
@@ -728,9 +736,15 @@ const runMapPage = async (): Promise<void> => {
             return { lbl, cb }
           }
 
-          const reloadObj = makePill("Yenile", isReload, !isReuse, "active-reload", "Açık sekmeye geçince yenile"
-              , (val) => { updateRule(item.keyword, { reuse: true, reload: val }) })
-          const reuseObj = makePill("Sekme", isReuse, false, "active-reuse", "Space ile açık sekmeye geç"
+          const saveDirFlags = (rVal: boolean, rlVal: boolean): void => {
+            const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", item.trigger, item.trigger
+                , item.blankUrl, item.label, rVal, rlVal)
+            void saveKey("keyMappings", newKm)
+          }
+
+          const reloadObj = makePill("Yenile", dirReload, !dirReuse, "active-reload", "Açık sekmeye geçince yenile"
+              , (val) => { isDir ? saveDirFlags(true, val) : updateRule(item.keyword, { reuse: true, reload: val }) })
+          const reuseObj = makePill("Sekme", dirReuse, false, "active-reuse", "Açık sekmeye geç"
               , (val) => {
                 reloadObj.cb.disabled = !val
                 reloadObj.lbl.classList.toggle("disabled", !val)
@@ -738,16 +752,20 @@ const runMapPage = async (): Promise<void> => {
                   reloadObj.cb.checked = false
                   reloadObj.lbl.classList.remove("active-reload")
                 }
-                updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
+                isDir ? saveDirFlags(val, val ? reloadObj.cb.checked : false)
+                    : updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
               })
-          const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
-              , (val) => { updateRule(item.keyword, { focus: val }) })
-          toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+          if (isDir) {
+            toggles.append!(reuseObj.lbl, reloadObj.lbl)
+          } else {
+            const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
+                , (val) => { updateRule(item.keyword, { focus: val }) })
+            toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+          }
         } else {
           const badge = document.createElement("span")
           badge.className = "kind-badge " + item.kind
-          badge.textContent = item.kind === "direct-url" ? "DIRECT URL"
-              : item.kind === "vomnibar-cmd" ? "BOOKMARKS" : "ACTION"
+          badge.textContent = item.kind === "vomnibar-cmd" ? "BOOKMARKS" : "ACTION"
           toggles.appendChild(badge)
         }
 
@@ -839,7 +857,7 @@ const runMapPage = async (): Promise<void> => {
     if (!mfReuse.checked) { mfReload.checked = false }
   }
   mfTrigger.oninput = (): void => {
-    if (!editing && !kwTouched) { mfKeyword.value = mfTrigger.value.trim() }
+    if (mfKind.value === "direct-url" || (!editing && !kwTouched)) { mfKeyword.value = mfTrigger.value.trim() }
   }
   mfKeyword.oninput = (): void => { kwTouched = !!mfKeyword.value.trim() }
   addBtn.onclick = (): void => { openForm(null) }
@@ -876,7 +894,8 @@ const runMapPage = async (): Promise<void> => {
       const oldKw = editing ? editing.keyword : keyword
       const oldTrig = editing ? editing.trigger : trigger
       if (isDirect) {
-        const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", oldTrig, trigger, blankUrl, label)
+        const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", oldTrig, trigger, blankUrl, label
+            , mfReuse.checked, mfReuse.checked && mfReload.checked)
         await saveKey("keyMappings", newKm)
       } else {
         const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
