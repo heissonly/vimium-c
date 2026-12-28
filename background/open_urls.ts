@@ -200,7 +200,7 @@ const focusSearchInPage = (): boolean => {
         const armedAt = Date.now()
         const cleanup = (ev?: Event): void => {
           if (ev && ev.isTrusted === false) { return }
-          if (ev && ev.type === "blur" && Date.now() - armedAt < 400) { return }
+          if (ev && ev.type === "blur" && (Date.now() - armedAt < 400 || doc.hidden || (doc.hasFocus && !doc.hasFocus()))) { return }
           const cur = doc.getElementById(styleId)
           if (cur) { cur.remove() }
           el.removeEventListener("input", cleanup, true)
