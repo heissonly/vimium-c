@@ -261,7 +261,7 @@
         clearInterval(timer);
         timer = null;
         log("found box after", ticks, "ticks");
-        if (query.trim()) { fill(box, query); }
+        if (query.trim()) { fill(box, query); } else { box.focus(); }
         forget();
         return;
       }
