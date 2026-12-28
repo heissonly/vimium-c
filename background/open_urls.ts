@@ -183,8 +183,38 @@ const focusSearchInPage = (): boolean => {
       const el = candidates[i]
       if (!el.disabled && !el.readOnly && el.getClientRects().length
           && doc.defaultView!.getComputedStyle(el).visibility !== "hidden") {
+        const styleId = "__vc_hide_ac"
+        let styleEl = doc.getElementById(styleId) as HTMLStyleElement | null
+        if (!styleEl) {
+          styleEl = doc.createElement("style")
+          styleEl.id = styleId
+          styleEl.textContent = [
+            '[role="listbox"]',
+            '.ytSearchboxComponentSuggestionsContainer',
+            '.gstl_50', '.sbsb_a', '.sbdd_b', '.UUbT9', '.aajZCb',
+            '#omnibox-container [role="grid"]', '.Ddd0se',
+            '#nav-flyout-searchAjax', '.autocomplete-results-container'
+          ].join(",") + '{display:none!important;visibility:hidden!important;pointer-events:none!important}'
+          ;(doc.head || doc.documentElement)!.appendChild(styleEl)
+        }
+        const cleanup = (): void => {
+          const cur = doc.getElementById(styleId)
+          if (cur) { cur.remove() }
+          el.removeEventListener("input", cleanup, true)
+          el.removeEventListener("blur", cleanup, true)
+          el.removeEventListener("pointerdown", cleanup, true)
+          el.removeEventListener("keydown", onKey, true)
+        }
+        const onKey = (ev: KeyboardEvent): void => {
+          if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Escape") { cleanup() }
+        }
+        el.addEventListener("input", cleanup, true)
+        el.addEventListener("blur", cleanup, true)
+        el.addEventListener("pointerdown", cleanup, true)
+        el.addEventListener("keydown", onKey, true)
         el.focus({ preventScroll: true })
         if (doc.activeElement === el) { return true }
+        cleanup()
       }
     }
   }
