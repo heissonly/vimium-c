@@ -5,6 +5,7 @@ interface SiteShortcutRule {
   reuse?: boolean
   reload?: boolean
   focus?: boolean
+  exact?: boolean
 }
 
 interface ParsedEngine {
@@ -60,6 +61,7 @@ const parseRulesJson = (raw: string): Dict<SiteShortcutRule> => {
           out[k] = {
             reuse: !!v.reuse,
             reload: !!v.reload,
+            exact: !!v.exact,
             focus: typeof v.focus === "boolean" ? v.focus : undefined
           }
         }
@@ -77,6 +79,7 @@ const serializeRulesJson = (rules: Dict<SiteShortcutRule>): string => {
     const entry: SiteShortcutRule = {}
     if (r.reuse) { entry.reuse = true }
     if (r.reuse && r.reload) { entry.reload = true }
+    if (r.reuse && r.exact) { entry.exact = true }
     if (typeof r.focus === "boolean") { entry.focus = r.focus }
     if (entry.reuse || entry.reload || typeof entry.focus === "boolean") {
       clean[k] = entry
@@ -363,9 +366,10 @@ const upsertKeyMappingInText = (text: string, oldTrigger: string, newTrigger: st
 }
 
 const upsertDirectUrlMappingInText = (text: string, oldTrigger: string, newTrigger: string
-    , url: string, label: string, reuse?: boolean, reload?: boolean): string => {
+    , url: string, label: string, reuse?: boolean, reload?: boolean, exact?: boolean): string => {
   const comment = label.trim() ? ` #${label.trim()}` : ""
-  const extra = reuse ? (reload ? " reuseSite=true reloadSite=true" : " reuseSite=true") : ""
+  const extra = reuse
+      ? ` reuseSite=true${reload ? " reloadSite=true" : ""}${exact ? " exactUrl=true" : ""}` : ""
   const openLine = `run <v-open>${newTrigger} openUrl url="${url}" reuse="newtab"${extra}${comment}`
   const askLine = `run <v-ask>${newTrigger} openUrl url="${url}" reuse="newtab"${extra}${comment}`
 
@@ -407,6 +411,7 @@ const runMapPage = async (): Promise<void> => {
   const mfBlankUrl = $<HTMLInputElement>("#mfBlankUrl")
   const mfReuse = $<HTMLInputElement>("#mfReuse")
   const mfReload = $<HTMLInputElement>("#mfReload")
+  const mfExact = $<HTMLInputElement>("#mfExact")
   const mfFocus = $<HTMLInputElement>("#mfFocus")
   const mfError = $<HTMLElement>("#mfError")
   const mfSave = $<HTMLButtonElement>("#mfSave")
@@ -531,9 +536,10 @@ const runMapPage = async (): Promise<void> => {
     const next: SiteShortcutRule = {
       reuse: patch.reuse !== undefined ? patch.reuse : !!prev.reuse,
       reload: patch.reload !== undefined ? patch.reload : !!prev.reload,
+      exact: patch.exact !== undefined ? patch.exact : !!prev.exact,
       focus: patch.focus !== undefined ? patch.focus : prev.focus
     }
-    if (!next.reuse) { next.reload = false }
+    if (!next.reuse) { next.reload = false; next.exact = false }
     rules[keyword] = next
     void saveKey("siteShortcutRules", serializeRulesJson(rules))
   }
@@ -544,6 +550,7 @@ const runMapPage = async (): Promise<void> => {
     mfSearchUrl.disabled = isDirect
     mfReuse.disabled = false
     mfReload.disabled = !mfReuse.checked
+    mfExact.disabled = !mfReuse.checked
     mfFocus.disabled = isDirect
   }
 
@@ -565,6 +572,7 @@ const runMapPage = async (): Promise<void> => {
       const r = rules[item.keyword]
       mfReuse.checked = item.kind === "direct-url" ? item.rawCommand.includes("reuseSite=true") : !!(r && r.reuse)
       mfReload.checked = item.kind === "direct-url" ? item.rawCommand.includes("reloadSite=true") : !!(r && r.reuse && r.reload)
+      mfExact.checked = item.kind === "direct-url" ? item.rawCommand.includes("exactUrl=true") : !!(r && r.reuse && r.exact)
       mfFocus.checked = r && typeof r.focus === "boolean" ? r.focus : globalFocus
     } else {
       editing = null
@@ -579,6 +587,7 @@ const runMapPage = async (): Promise<void> => {
       mfBlankUrl.value = ""
       mfReuse.checked = false
       mfReload.checked = false
+      mfExact.checked = false
       mfFocus.checked = globalFocus
     }
     syncFormKindFields()
@@ -850,6 +859,7 @@ const runMapPage = async (): Promise<void> => {
           const isDir = item.kind === "direct-url"
           const dirReuse = isDir ? item.rawCommand.includes("reuseSite=true") : isReuse
           const dirReload = isDir ? (dirReuse && item.rawCommand.includes("reloadSite=true")) : isReload
+          const dirExact = isDir ? (dirReuse && item.rawCommand.includes("exactUrl=true")) : !!(rule && rule.reuse && rule.exact)
           const makePill = (text: string, checked: boolean, disabled: boolean, activeCls: string, title: string
               , onChange: (val: boolean, lbl: HTMLLabelElement) => void) => {
             const lbl = document.createElement("label")
@@ -869,31 +879,37 @@ const runMapPage = async (): Promise<void> => {
             return { lbl, cb }
           }
 
-          const saveDirFlags = (rVal: boolean, rlVal: boolean): void => {
+          const saveDirFlags = (rVal: boolean, rlVal: boolean, exVal: boolean): void => {
             const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", item.trigger, item.trigger
-                , item.blankUrl, item.label, rVal, rlVal)
+                , item.blankUrl, item.label, rVal, rlVal, exVal)
             void saveKey("keyMappings", newKm)
           }
 
+          const exactObj = makePill("Tam URL", dirExact, !dirReuse, "active-exact", "Sadece birebir aynı URL açıksa geç, yoksa yeni sekme aç"
+              , (val) => { isDir ? saveDirFlags(true, reloadObj.cb.checked, val) : updateRule(item.keyword, { reuse: true, exact: val }) })
           const reloadObj = makePill("Yenile", dirReload, !dirReuse, "active-reload", "Açık sekmeye geçince yenile"
-              , (val) => { isDir ? saveDirFlags(true, val) : updateRule(item.keyword, { reuse: true, reload: val }) })
+              , (val) => { isDir ? saveDirFlags(true, val, exactObj.cb.checked) : updateRule(item.keyword, { reuse: true, reload: val }) })
           const reuseObj = makePill("Sekme", dirReuse, false, "active-reuse", "Açık sekmeye geç"
               , (val) => {
                 reloadObj.cb.disabled = !val
                 reloadObj.lbl.classList.toggle("disabled", !val)
+                exactObj.cb.disabled = !val
+                exactObj.lbl.classList.toggle("disabled", !val)
                 if (!val) {
                   reloadObj.cb.checked = false
                   reloadObj.lbl.classList.remove("active-reload")
+                  exactObj.cb.checked = false
+                  exactObj.lbl.classList.remove("active-exact")
                 }
-                isDir ? saveDirFlags(val, val ? reloadObj.cb.checked : false)
-                    : updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
+                isDir ? saveDirFlags(val, val ? reloadObj.cb.checked : false, val ? exactObj.cb.checked : false)
+                    : updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false, exact: val ? exactObj.cb.checked : false })
               })
           if (isDir) {
-            toggles.append!(reuseObj.lbl, reloadObj.lbl)
+            toggles.append!(reuseObj.lbl, reloadObj.lbl, exactObj.lbl)
           } else {
             const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
                 , (val) => { updateRule(item.keyword, { focus: val }) })
-            toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+            toggles.append!(reuseObj.lbl, reloadObj.lbl, exactObj.lbl, focusObj.lbl)
           }
         } else {
           const badge = document.createElement("span")
@@ -987,7 +1003,8 @@ const runMapPage = async (): Promise<void> => {
   mfKind.onchange = syncFormKindFields
   mfReuse.onchange = (): void => {
     mfReload.disabled = !mfReuse.checked
-    if (!mfReuse.checked) { mfReload.checked = false }
+    mfExact.disabled = !mfReuse.checked
+    if (!mfReuse.checked) { mfReload.checked = false; mfExact.checked = false }
   }
   mfTrigger.oninput = (): void => {
     if (mfKind.value === "direct-url" || (!editing && !kwTouched)) { mfKeyword.value = mfTrigger.value.trim() }
@@ -1028,7 +1045,7 @@ const runMapPage = async (): Promise<void> => {
       const oldTrig = editing ? editing.trigger : trigger
       if (isDirect) {
         const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", oldTrig, trigger, blankUrl, label
-            , mfReuse.checked, mfReuse.checked && mfReload.checked)
+            , mfReuse.checked, mfReuse.checked && mfReload.checked, mfReuse.checked && mfExact.checked)
         await saveKey("keyMappings", newKm)
       } else {
         const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
@@ -1044,6 +1061,7 @@ const runMapPage = async (): Promise<void> => {
         r[keyword] = {
           reuse: mfReuse.checked,
           reload: mfReuse.checked && mfReload.checked,
+          exact: mfReuse.checked && mfExact.checked,
           focus: mfFocus.checked
         }
         await saveKey("siteShortcutRules", serializeRulesJson(r))

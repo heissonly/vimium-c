@@ -660,6 +660,7 @@ interface SiteShortcutRule {
   reuse?: boolean
   reload?: boolean
   focus?: boolean
+  exact?: boolean
 }
 
 let cachedShortcutRulesRaw_ = ""
@@ -717,16 +718,28 @@ const shortcutReuseGroup = (rawUrl: string): string => {
   return `${proto}//${host}${parsed.port ? ":" + parsed.port : ""}`
 }
 
+const normalizeExactUrl = (rawUrl: string): string => {
+  const parsed = BgUtils_.safeParseURL_(rawUrl)
+  if (!parsed) { return rawUrl.trim().toLowerCase() }
+  const proto = (parsed.protocol || "").toLowerCase()
+  const rawHost = (parsed.hostname || "").toLowerCase()
+  const host = rawHost.startsWith("www.") ? rawHost.slice(4) : rawHost
+  const port = parsed.port ? ":" + parsed.port : ""
+  const path = (parsed.pathname || "/").replace(<RegExpOne> /\/+$/, "") || "/"
+  return `${proto}//${host}${port}${path}${parsed.search || ""}${parsed.hash || ""}`.toLowerCase()
+}
+
 const tryReuseAndReload = (url: string, reuse: ReuseType, options: KnownOptions<C.openUrl>
     , tabs?: [Tab] | []): boolean => {
-  const reuseOpts = options as { reuseSite?: boolean; reloadSite?: boolean }
+  const reuseOpts = options as { reuseSite?: boolean; reloadSite?: boolean; exactUrl?: boolean }
   if (!reuseOpts.reuseSite) { return false }
   if (reuse !== ReuseType.newFg) { return false }
-  const group = shortcutReuseGroup(url)
+  const isExact = !!reuseOpts.exactUrl
+  const group = isExact ? normalizeExactUrl(url) : shortcutReuseGroup(url)
   if (!group) { return false }
   const shouldReload = !!reuseOpts.reloadSite
   Tabs_.query(curWndId_ >= 0 ? { windowId: curWndId_ } : { lastFocusedWindow: true }, (allTabs): void => {
-    const matched = (allTabs || []).filter(tab => shortcutReuseGroup(getTabUrl(tab)) === group)
+    const matched = (allTabs || []).filter(tab => (isExact ? normalizeExactUrl : shortcutReuseGroup)(getTabUrl(tab)) === group)
     if (!matched.length) {
       tabs ? openUrlInNewTab([url], reuse, options, tabs)
       : getCurTab(openUrlInNewTab.bind(null, [url], reuse, options))
@@ -1020,8 +1033,9 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
   const shouldFocusHome = shortcutRule && typeof shortcutRule.focus === "boolean"
       ? shortcutRule.focus : settingsCache_.siteShortcutFocusHome
   if (request.z && shortcutRule && shortcutRule.reuse) {
-    (opts as { reuseSite?: boolean; reloadSite?: boolean }).reuseSite = true
-    ;(opts as { reuseSite?: boolean; reloadSite?: boolean }).reloadSite = !!shortcutRule.reload
+    (opts as { reuseSite?: boolean; reloadSite?: boolean; exactUrl?: boolean }).reuseSite = true
+    ;(opts as { reuseSite?: boolean; reloadSite?: boolean; exactUrl?: boolean }).reloadSite = !!shortcutRule.reload
+    ;(opts as { reuseSite?: boolean; reloadSite?: boolean; exactUrl?: boolean }).exactUrl = !!shortcutRule.exact
   }
   if (request.x && shouldFocusHome && !isAmazonHelpFlow(url)
       && isFocusableUrl(url)) { opts.focusSearch = true }

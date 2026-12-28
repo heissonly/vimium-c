@@ -508,6 +508,11 @@
     background: var(--ask-bg);
     color: var(--ask);
   }
+  .pill-toggle.active-exact {
+    border-color: var(--accent);
+    background: rgba(59, 130, 246, 0.14);
+    color: var(--accent);
+  }
   .pill-toggle.disabled {
     opacity: 0.38;
     cursor: not-allowed;
@@ -564,6 +569,7 @@
     <div class="legend">
       <span class="item"><span class="swatch home"></span><strong>Sekme</strong>: Space ile açık sekmeye geç</span>
       <span class="item"><span class="swatch search"></span><strong>Yenile</strong>: Geçince sayfayı yenile</span>
+      <span class="item"><span class="swatch" style="background:var(--accent)"></span><strong>Tam URL</strong>: Sadece birebir aynı URL açıksa geç</span>
       <span class="item"><span class="swatch ask"></span><strong>Odak</strong>: Arama kutusuna odaklan</span>
       <span class="item"><span class="kbd-inline">Shift+Space</span>: Her zaman yeni sekme</span>
     </div>
@@ -614,6 +620,7 @@
       <div class="form-checks">
         <label><input id="mfReuse" type="checkbox"> Mevcut sekme (Space ile açık sekmeye geç)</label>
         <label><input id="mfReload" type="checkbox"> Yenile (geçince yenile)</label>
+        <label><input id="mfExact" type="checkbox"> Tam URL eşleşsin (farklı path varsa yeni sekme aç)</label>
         <label><input id="mfFocus" type="checkbox"> Arama kutusuna odaklan</label>
       </div>
       <div class="form-actions">
