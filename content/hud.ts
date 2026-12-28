@@ -8,11 +8,12 @@ import { allHints, isHintsActive, hintManager, setMode as setHintMode, hintMode_
 import { insert_global_, passAsNormal, raw_insert_lock, readonlyFocused_, set_readonlyFocused_ } from "./insert"
 import { visual_mode_name } from "./visual"
 import { find_box } from "./mode_find"
-import { currentKeys, formatPrefixHint } from "./key_handler"
+import { currentKeys, buildPrefixHint, PrefixHintData } from "./key_handler"
 
 let tweenId: ValidIntervalID = TimerID.None, tweenStart = 0
 let box: HTMLDivElement | HTMLBodyElement | null = null
 let $text: Text = null as never
+let $wk: HTMLDivElement | null = null
 let text = ""
 let opacity_: 0 | 0.25 | 0.5 | 0.75 | 1 = 0, dom_opacity_: number = 1
 let timer: ValidTimeoutID = TimerID.None
@@ -25,6 +26,85 @@ export const hudTip = (tid: kTip | HintMode, duration?: 0 | 0.0001 | 1 | 2, args
   text && (timer = timeout_(hudHide
       , ((duration || (tid === kTip.copiedIs && (find_box || visual_mode_name) ? 0.5 : 1.5)) * 1000) | 0))
 }
+const clearWhichKey = (): void => {
+  if ($wk) {
+    $wk.remove()
+    $wk = null
+  }
+  if (box) {
+    toggleClass_s(box, "WK", 0)
+    toggleClass_s(box, "WKH", 0)
+  }
+}
+
+const mkSpan = (cls: string, txt: string): HTMLSpanElement => {
+  const el = createElement_("span")
+  setClassName_s(el, cls)
+  appendNode_s(el, new Text(txt))
+  return el
+}
+
+export const hudShowWhichKey = (data: PrefixHintData): void => {
+  if (!isHTML_()) { return }
+  text = " "
+  opacity_ = 1
+  clearTimeout_(timer)
+  timer = TimerID.None
+  tweenId || (tweenId = interval_(tween, 40), tweenStart = getTime())
+  if (!box) {
+    box = createElement_(OnChrome && Build.MinCVer < BrowserVer.MinForcedColorsMode ? getBoxTagName_old_cr() : "div")
+    setClassName_s(box, "R HUD WK" + (data.isHome ? " WKH" : "") + fgCache.d)
+    appendNode_s(box, $text = new Text(""))
+    toggleOpacity(0)
+    ui_box || ensureBorder()
+    addUIElement(box, allHints ? AdjustType.NotAdjust : AdjustType.DEFAULT)
+  } else {
+    $text.data = ""
+    toggleClass_s(box, "HL", 0)
+    toggleClass_s(box, "WK", 1)
+    toggleClass_s(box, "WKH", data.isHome ? 1 : 0)
+  }
+  $wk && $wk.remove()
+  const root = createElement_("div")
+  setClassName_s(root, "WKB")
+  const head = createElement_("div")
+  setClassName_s(head, "WKT")
+  appendNode_s(head, mkSpan("WKM", data.isHome ? "Ctrl+Shift+G" : "Ctrl+G"))
+  if (data.typed) {
+    appendNode_s(head, mkSpan("WKP", data.typed))
+  }
+  appendNode_s(head, mkSpan("WKA", "›"))
+  appendNode_s(head, mkSpan("WKS", data.typed ? "öneriler" : "harf seçin · Esc iptal"))
+  appendNode_s(root, head)
+
+  const grid = createElement_("div")
+  setClassName_s(grid, "WKG")
+  for (const item of data.items) {
+    const chip = createElement_("span")
+    setClassName_s(chip, "WKI" + (item.isGroup ? " WKIg" : ""))
+    const kbd = createElement_("span")
+    setClassName_s(kbd, "WKK")
+    if (data.typed && item.code.startsWith(data.typed)) {
+      appendNode_s(kbd, mkSpan("WKD", data.typed))
+      const rest = item.code.slice(data.typed.length)
+      rest && appendNode_s(kbd, mkSpan("WKN", rest))
+    } else {
+      appendNode_s(kbd, mkSpan("WKN", item.code))
+    }
+    appendNode_s(chip, kbd)
+    item.desc && appendNode_s(chip, mkSpan("WKL", item.desc))
+    if (item.isGroup && item.count && item.count > 1) {
+      appendNode_s(chip, mkSpan("WKC", "+" + (item.count - 1)))
+    }
+    appendNode_s(grid, chip)
+  }
+  if (data.more > 0) {
+    appendNode_s(grid, mkSpan("WKM2", "+" + data.more + " daha"))
+  }
+  appendNode_s(root, grid)
+  appendNode_s(box, $wk = root)
+}
+
 export const hudShow = (tid: kTip | HintMode, args?: Array<string | number> | string
     , embed?: boolean | BOOL | TimerType.fake | void): void => {
   if (!isHTML_()) { return; }
@@ -34,6 +114,7 @@ export const hudShow = (tid: kTip | HintMode, args?: Array<string | number> | st
   timer = TimerID.None
   embed || tweenId || (tweenId = interval_(tween, 40), tweenStart = getTime())
   if (box) {
+    clearWhichKey()
     toggleClass_s(box, "HL", text.length > 36 ? 1 : 0)
     if (embed || dom_opacity_) { $text.data = text }
     embed && toggleOpacity(1)
@@ -53,7 +134,7 @@ const tween = (fake?: TimerType.fake): void => { // safe-interval
   let opacity = OnChrome && Build.MinCVer < BrowserVer.MinNo$TimerType$$Fake && fake ? 0 : dom_opacity_
   if (opacity === opacity_) { /* empty */ }
   else if (opacity === 0) {
-    $text.data = text;
+    if (!$wk) { $text.data = text; }
     toggleOpacity(OnChrome && Build.MinCVer < BrowserVer.MinNo$TimerType$$Fake && fake || fgCache.m ? 1 : 0.25)
     fake && (tweenId = 0)
     return adjustUI();
@@ -79,8 +160,8 @@ export const hudHide = (info?: TimerType.fake | TimerType.noTimer | void): void 
   timer = TimerID.None
   opacity_ = 0; text = ""
   if (n && handler_stack[n - 1] === kHandler.onTopNormal) {
-      const hint = formatPrefixHint()
-      hint ? hudShow(kTip.raw, hint) : hudShow(kTip.onTopNormal, currentKeys)
+      const hint = buildPrefixHint()
+      hint ? hudShowWhichKey(hint) : hudShow(kTip.onTopNormal, currentKeys)
   } else if (!find_box && isHintsActive && !hintManager) {
       setHintMode(hintMode_)
   } else if (!find_box && visual_mode_name) {
@@ -97,6 +178,7 @@ export const hudHide = (info?: TimerType.fake | TimerType.noTimer | void): void 
       || !isEnabled_) {
     toggleOpacity(0)
     $text.data = "";
+    clearWhichKey()
     toggleClass_s(box, "HL", 0)
     isEnabled_ && isLocked_ < Frames.Flags.lockedAndDisabled || adjustUI(2)
   }

@@ -18,7 +18,7 @@ import {
 } from "./insert"
 import { keyIsDown as scroll_keyIsDown, onScrolls, scrollTick } from "./scroller"
 import { catchAsyncErrorSilently, evIDC_cr, lastHovered_, set_evIDC_cr, unhover_async } from "./async_dispatcher"
-import { hudHide, hudShow } from "./hud"
+import { hudHide, hudShowWhichKey } from "./hud"
 
 let passKeys: Set<string> | "" | null = null
 let isPassKeysReversed = false
@@ -57,6 +57,19 @@ export function set_mapKeyTypes (_newMapKeyTypes: kMapKey): void { mapKeyTypes =
 export function set_mappedKeys (_newMappedKeys: typeof mappedKeys): void { mappedKeys = _newMappedKeys }
 export function set_shortcutHints (_newHints: SafeDict<string> | null): void { shortcutHints = _newHints }
 
+export interface PrefixHintItem {
+  readonly code: string
+  readonly desc: string
+  readonly isGroup?: boolean
+  readonly count?: number
+}
+export interface PrefixHintData {
+  readonly isHome: boolean
+  readonly typed: string
+  readonly items: PrefixHintItem[]
+  readonly more: number
+}
+
 const collectHintsFromNode = (node: KeyFSM | ReadonlyChildKeyFSM, prefix: string, out: string[], limit: number): void => {
   for (const k in node) {
     if (out.length >= limit) { return }
@@ -70,40 +83,52 @@ const collectHintsFromNode = (node: KeyFSM | ReadonlyChildKeyFSM, prefix: string
   }
 }
 
-export const formatPrefixHint = (): string => {
-  if (!nextKeys || (!currentKeys.startsWith("<v-open>") && !currentKeys.startsWith("<v-home>"))) { return "" }
+const trimDesc = (s: string): string => s.length > 20 ? s.slice(0, 19) + "…" : s
+
+export const buildPrefixHint = (): PrefixHintData | null => {
+  if (!nextKeys || (!currentKeys.startsWith("<v-open>") && !currentKeys.startsWith("<v-home>"))) { return null }
   const isHome = currentKeys.startsWith("<v-home>")
-  const label = isHome ? "Ctrl+Shift+G" : "Ctrl+G"
   const typed = currentKeys.slice(8)
-  const parts: string[] = []
+  const items: PrefixHintItem[] = []
+  let more = 0
   if (!typed) {
-    for (const k in nextKeys) {
-      if (parts.length >= 9) { break }
+    const keys = Object.keys(nextKeys).sort((a, b) => {
+      const aLow = a >= "a" && a <= "z", bLow = b >= "a" && b <= "z"
+      return aLow !== bLow ? (aLow ? -1 : 1) : a < b ? -1 : a > b ? 1 : 0
+    })
+    const maxItems = 12
+    for (const k of keys) {
+      if (items.length >= maxItems) { more++; continue }
       const val = (nextKeys as Dict<KeyAction | ReadonlyChildKeyFSM>)[k]
       if (val === KeyAction.cmd) {
-        const desc = shortcutHints && shortcutHints[k]
-        parts.push(desc ? `${k}: ${desc}` : k)
+        const desc = shortcutHints && shortcutHints[k] || ""
+        items.push({ code: k, desc: trimDesc(desc) })
       } else if (val && typeof val === "object") {
         const leaves: string[] = []
-        collectHintsFromNode(val, k, leaves, 1)
-        const desc = leaves[0] && shortcutHints && shortcutHints[leaves[0]]
-        parts.push(desc ? `${k}… ${desc}` : `${k}…`)
+        collectHintsFromNode(val, k, leaves, 40)
+        const rep = leaves.includes(k + k) ? k + k : leaves[0] || ""
+        const desc = rep && shortcutHints && shortcutHints[rep] || ""
+        items.push({ code: k, desc: trimDesc(desc), isGroup: true, count: leaves.length })
       }
     }
-    return `${label} ›  ${parts.join("  ·  ")}`
+    return { isHome, typed, items, more }
   }
   const codes: string[] = []
-  collectHintsFromNode(nextKeys, typed, codes, 9)
-  for (const code of codes) {
-    const desc = shortcutHints && shortcutHints[code]
-    parts.push(desc ? `${code}: ${desc}` : code)
+  collectHintsFromNode(nextKeys, typed, codes, 40)
+  codes.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+  const maxItems = 12
+  for (let i = 0; i < codes.length; i++) {
+    if (i >= maxItems) { more = codes.length - maxItems; break }
+    const code = codes[i]
+    const desc = shortcutHints && shortcutHints[code] || ""
+    items.push({ code, desc: trimDesc(desc) })
   }
-  return parts.length ? `${label} ${typed}  →  ${parts.join("  |  ")}` : `${label} ${typed}`
+  return { isHome, typed, items, more }
 }
 
 const showPrefixHint = (): void => {
-  const text = formatPrefixHint()
-  text && hudShow(kTip.raw, text)
+  const data = buildPrefixHint()
+  data && hudShowWhichKey(data)
 }
 export function set_currentKeys (_newCurrentKeys: string): void { currentKeys = _newCurrentKeys }
 export function set_maybeEscIsHidden_ff (_isEsc: 0): void { maybeEscIsHidden_ff = _isEsc }
