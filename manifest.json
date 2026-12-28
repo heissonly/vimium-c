@@ -12,6 +12,9 @@
     "service_worker": "background/worker.js",
     "type": "module"
   },
+  "chrome_url_overrides": {
+    "newtab": "pages/notes/index.html"
+  },
   "commands": {
     "createTab": { "description": "__MSG_createTab_s__" },
     "goBack": { "description": "__MSG_goBack_s__" },
@@ -65,6 +68,16 @@
     "match_about_blank": true,
     "match_origin_as_fallback": true,
     "matches": [ "<all_urls>" ],
+    "run_at": "document_start",
+    "world": "MAIN"
+  }, {
+    "all_frames": true,
+    "js": [ "content/amazon-help-autofill.js" ],
+    "matches": [
+      "https://www.amazon.de/*",
+      "https://www.amazon.com/*",
+      "https://www.amazon.com.tr/*"
+    ],
     "run_at": "document_start",
     "world": "MAIN"
   } ],

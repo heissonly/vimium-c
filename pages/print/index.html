@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <link rel="shortcut icon" href="/icon32.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Print</title>
+  <style>
+      
+      #root {
+        display: none;
+      }
+
+      #root p:empty::before {
+        content: '\00a0'; /* non-breaking space */
+        display: inline-block;
+      }
+
+      @media print {
+        #root {
+          display: block;
+        }
+      }
+      
+      @media print and (color) {
+        /* ------------------- */
+        /* True Color Handling */
+        /* ------------------- */
+        * {
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+      }
+
+    </style>
+  <script type="module" crossorigin src="/pages/print/index.js"></script>
+</head>
+
+<body style="margin:0;padding:0;width:800px;height:560px;overflow:hidden">
+  <noscript>You need to enable JavaScript to run this app.</noscript>
+  <div id="root"></div>
+</body>
+
+</html>
