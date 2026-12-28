@@ -17,7 +17,7 @@ padding:4px 4px 1px;right:152px;text-overflow:ellipsis;white-space:nowrap}
 .HL{max-width:92vw;right:8px;padding:4px 10px 1px}
 .HUD.WK{bottom:14px!important;right:16px!important;height:auto!important;line-height:1.35!important;
 max-width:min(760px,92vw)!important;min-width:260px!important;overflow:visible!important;
-padding:10px 14px!important;white-space:normal!important;
+padding:10px 14px!important;white-space:normal!important;pointer-events:auto!important;
 font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;border-radius:11px!important}
 .HUD.WK:after{background:rgba(255,255,255,.97)!important;border:1px solid #cbd5e1!important;border-radius:11px!important;
 box-shadow:0 10px 28px rgba(15,23,42,.2)!important}
@@ -37,8 +37,12 @@ background:#fef3c7;border:1px solid #f59e0b;color:#b45309}
 .WKS{color:#64748b;font-size:11.5px;margin-left:auto}
 .D .WKS{color:#8b9bb0}
 .WKG{display:flex;flex-wrap:wrap;gap:6px 8px}
-.WKI{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:7px;background:#f1f5f9;border:1px solid #dbe4ee}
+.WKI{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:7px;background:#f1f5f9;border:1px solid #dbe4ee;
+cursor:pointer;transition:background .12s,border-color .12s}
+.WKI:hover{background:#e2e8f0;border-color:#94a3b8}
 .D .WKI{background:#1e2632;border-color:#2e3a4b}
+.D .WKI:hover{background:#273345;border-color:#4b607c}
+.WKCk{cursor:pointer}.WKM2:hover{border-color:#64748b;color:#334155}.D .WKM2:hover{border-color:#64748b;color:#cbd5e1}
 .WKK{display:inline-flex;align-items:center;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;
 padding:1px 6px;border-radius:5px;background:#fff;border:1px solid #cbd5e1}
 .D .WKK{background:#0f141b;border-color:#38465a}

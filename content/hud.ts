@@ -8,7 +8,7 @@ import { allHints, isHintsActive, hintManager, setMode as setHintMode, hintMode_
 import { insert_global_, passAsNormal, raw_insert_lock, readonlyFocused_, set_readonlyFocused_ } from "./insert"
 import { visual_mode_name } from "./visual"
 import { find_box } from "./mode_find"
-import { currentKeys, buildPrefixHint, PrefixHintData } from "./key_handler"
+import { currentKeys, buildPrefixHint, PrefixHintData, selectPrefixKey } from "./key_handler"
 
 let tweenId: ValidIntervalID = TimerID.None, tweenStart = 0
 let box: HTMLDivElement | HTMLBodyElement | null = null
@@ -44,6 +44,14 @@ const mkSpan = (cls: string, txt: string): HTMLSpanElement => {
   return el
 }
 
+const bindWkClick = (el: HTMLElement, code: string, isGroup?: boolean): void => {
+  el.onmousedown = (ev): void => {
+    ev.preventDefault()
+    ev.stopPropagation()
+    selectPrefixKey(code, isGroup)
+  }
+}
+
 export const hudShowWhichKey = (data: PrefixHintData): void => {
   if (!isHTML_()) { return }
   text = " "
@@ -69,12 +77,16 @@ export const hudShowWhichKey = (data: PrefixHintData): void => {
   setClassName_s(root, "WKB")
   const head = createElement_("div")
   setClassName_s(head, "WKT")
-  appendNode_s(head, mkSpan("WKM", data.isHome ? "Ctrl+Shift+G" : "Ctrl+G"))
+  const modePill = mkSpan("WKM" + (data.typed ? " WKCk" : ""), data.isHome ? "Ctrl+Shift+G" : "Ctrl+G")
+  data.typed && bindWkClick(modePill, "__back__")
+  appendNode_s(head, modePill)
   if (data.typed) {
     appendNode_s(head, mkSpan("WKP", data.typed))
   }
   appendNode_s(head, mkSpan("WKA", "›"))
-  appendNode_s(head, mkSpan("WKS", data.typed ? "öneriler" : "harf seçin · Esc iptal"))
+  const hintLbl = mkSpan("WKS WKCk", data.typed ? "tıkla veya tuşla · Esc" : "tıkla veya harf seç · Esc")
+  bindWkClick(hintLbl, "__cancel__")
+  appendNode_s(head, hintLbl)
   appendNode_s(root, head)
 
   const grid = createElement_("div")
@@ -82,6 +94,7 @@ export const hudShowWhichKey = (data: PrefixHintData): void => {
   for (const item of data.items) {
     const chip = createElement_("span")
     setClassName_s(chip, "WKI" + (item.isGroup ? " WKIg" : ""))
+    bindWkClick(chip, item.code, item.isGroup)
     const kbd = createElement_("span")
     setClassName_s(kbd, "WKK")
     if (data.typed && item.code.startsWith(data.typed)) {
@@ -99,7 +112,9 @@ export const hudShowWhichKey = (data: PrefixHintData): void => {
     appendNode_s(grid, chip)
   }
   if (data.more > 0) {
-    appendNode_s(grid, mkSpan("WKM2", "+" + data.more + " daha"))
+    const morePill = mkSpan("WKM2 WKCk", "+" + data.more + " daha")
+    bindWkClick(morePill, "__more__")
+    appendNode_s(grid, morePill)
   }
   appendNode_s(root, grid)
   appendNode_s(box, $wk = root)

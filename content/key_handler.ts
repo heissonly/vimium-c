@@ -85,18 +85,18 @@ const collectHintsFromNode = (node: KeyFSM | ReadonlyChildKeyFSM, prefix: string
 
 const trimDesc = (s: string): string => s.length > 20 ? s.slice(0, 19) + "…" : s
 
-export const buildPrefixHint = (): PrefixHintData | null => {
+export const buildPrefixHint = (showAll?: boolean): PrefixHintData | null => {
   if (!nextKeys || (!currentKeys.startsWith("<v-open>") && !currentKeys.startsWith("<v-home>"))) { return null }
   const isHome = currentKeys.startsWith("<v-home>")
   const typed = currentKeys.slice(8)
   const items: PrefixHintItem[] = []
+  const maxItems = showAll ? 99 : 12
   let more = 0
   if (!typed) {
     const keys = Object.keys(nextKeys).sort((a, b) => {
       const aLow = a >= "a" && a <= "z", bLow = b >= "a" && b <= "z"
       return aLow !== bLow ? (aLow ? -1 : 1) : a < b ? -1 : a > b ? 1 : 0
     })
-    const maxItems = 12
     for (const k of keys) {
       if (items.length >= maxItems) { more++; continue }
       const val = (nextKeys as Dict<KeyAction | ReadonlyChildKeyFSM>)[k]
@@ -114,9 +114,8 @@ export const buildPrefixHint = (): PrefixHintData | null => {
     return { isHome, typed, items, more }
   }
   const codes: string[] = []
-  collectHintsFromNode(nextKeys, typed, codes, 40)
+  collectHintsFromNode(nextKeys, typed, codes, 60)
   codes.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
-  const maxItems = 12
   for (let i = 0; i < codes.length; i++) {
     if (i >= maxItems) { more = codes.length - maxItems; break }
     const code = codes[i]
@@ -126,9 +125,50 @@ export const buildPrefixHint = (): PrefixHintData | null => {
   return { isHome, typed, items, more }
 }
 
-const showPrefixHint = (): void => {
-  const data = buildPrefixHint()
+const showPrefixHint = (showAll?: boolean): void => {
+  const data = buildPrefixHint(showAll)
   data && hudShowWhichKey(data)
+}
+
+export const selectPrefixKey = (code: string, isGroup?: boolean): void => {
+  if (!currentKeys || (!currentKeys.startsWith("<v-open>") && !currentKeys.startsWith("<v-home>"))) { return }
+  if (code === "__cancel__") {
+    removeHandler_(kHandler.onTopNormal)
+    esc!(HandlerResult.ExitNormalMode)
+    hudHide(TimerType.noTimer)
+    return
+  }
+  if (code === "__more__") {
+    showPrefixHint(true)
+    return
+  }
+  if (code === "__back__") {
+    const prefix = currentKeys.slice(0, 8)
+    const rootNode = keyFSM[prefix.slice(1, -1)]
+    if (rootNode && typeof rootNode === "object") {
+      currentKeys = prefix
+      nextKeys = safer(rootNode)
+      showPrefixHint()
+    }
+    return
+  }
+  if (isGroup) {
+    const sub = nextKeys && (nextKeys as Dict<KeyAction | ReadonlyChildKeyFSM>)[code]
+    if (sub && typeof sub === "object") {
+      nextKeys = safer(sub)
+      currentKeys += code
+      showPrefixHint()
+    }
+    return
+  }
+  const fullSeq = currentKeys.slice(0, 8) + code
+  removeHandler_(kHandler.onTopNormal)
+  esc!(HandlerResult.Prevent)
+  hudHide(TimerType.noTimer)
+  if (Build.NDEBUG && Build.Mangle || Build.MV3) {
+    runtime_port || runtimeConnect()
+  }
+  post_({ H: kFgReq.key, k: fullSeq, l: 0, e: getElDesc_(raw_insert_lock) })
 }
 export function set_currentKeys (_newCurrentKeys: string): void { currentKeys = _newCurrentKeys }
 export function set_maybeEscIsHidden_ff (_isEsc: 0): void { maybeEscIsHidden_ff = _isEsc }
