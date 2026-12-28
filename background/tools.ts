@@ -530,26 +530,39 @@ export const TabRecency_ = {
 let lastSaveRecencyTime = 0
 const pendingContentScriptRepairs: { [tabId: number]: boolean } = Object.create(null)
 
-const repairMissingContentScripts = (tabId: number): void => {
+const repairMissingContentScripts = (tabId: number, delayMs?: number): void => {
   if (!Build.MV3 || !OnChrome || framesForTab_.has(tabId) || pendingContentScriptRepairs[tabId]) { return }
   pendingContentScriptRepairs[tabId] = true
   setTimeout((): void => {
     if (framesForTab_.has(tabId)) { delete pendingContentScriptRepairs[tabId]; return }
     tabsGet(tabId, (tab): void => {
       delete pendingContentScriptRepairs[tabId]
-      if (tab && tab.active && tab.status === "complete"
-          && (tab.url?.startsWith("https:") || tab.url?.startsWith("http:"))
-          && !framesForTab_.has(tabId)) {
-        runContentScriptsOn_(tabId)
+      if (tab && tab.active && !framesForTab_.has(tabId)
+          && (tab.url?.startsWith("https:") || tab.url?.startsWith("http:"))) {
+        if (tab.status === "complete") {
+          runContentScriptsOn_(tabId)
+        } else if (!delayMs) {
+          repairMissingContentScripts(tabId, 400)
+        }
       }
       return runtimeError_()
     })
-  }, 1500)
+  }, delayMs || 150)
 }
 
-Build.MV3 && OnChrome && Tabs_.onUpdated.addListener((tabId, changeInfo, tab): void => {
-  changeInfo.status === "complete" && tab.active && repairMissingContentScripts(tabId)
-})
+if (Build.MV3 && OnChrome) {
+  Tabs_.onUpdated.addListener((tabId, changeInfo, tab): void => {
+    changeInfo.status === "complete" && tab.active && repairMissingContentScripts(tabId)
+  })
+  setTimeout((): void => {
+    Tabs_.query({ active: true }, (tabs): void => {
+      if (tabs) {
+        for (const tab of tabs) { repairMissingContentScripts(tab.id) }
+      }
+      return runtimeError_()
+    })
+  }, 150)
+}
 
   function onTabActivated(info: chrome.tabs.TabActiveInfo): void {
     const tabId = info.tabId, frames = framesForTab_.get(tabId)
