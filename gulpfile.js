@@ -116,7 +116,7 @@ var Tasks = {
     var arr = ["front/*", "pages/*", "icons/*", "lib/*"
       , "*.txt", "*.md", "![a-hj-z]*/**/*.json", "!**/*.bin"
       , "!**/*.min.*"
-      , "!pages/*.css", "!front/*.html", "front/vomnibar.html", "!pages/*.html", "!REL*.md", "!README*.md"
+      , "!pages/*.css", "!front/*.html", "front/vomnibar.html", "!pages/*.html", "!pages/notes", "!pages/help", "!pages/print", "!REL*.md", "!README*.md"
       , "!PRIVACY*", "!lib/math_parser*.js", "!lib/viewer*"
       , "!**/*.log", "!**/*.psd", "!**/*.zip", "!**/*.tar", "!**/*.tgz", "!**/*.gz"
       , '!**/*.ts', "!**/*.js", "!**/tsconfig*.json"

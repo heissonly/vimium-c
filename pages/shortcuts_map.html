@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Vimium Shortcut Map</title>
+<link rel="icon" type="image/png" href="../icons/icon48.png">
+<style>
+  :root {
+    --bg: #14181a;
+    --surface: #1c2224;
+    --surface-2: #22292c;
+    --ink: #e5eceb;
+    --muted: #98a3a2;
+    --faint: #6c7674;
+    --rule: #2b3335;
+    --search: #e3a35c;
+    --search-bg: #332617;
+    --home: #6cc9bb;
+    --home-bg: #163330;
+    --ask: #b49cf0;
+    --ask-bg: #272138;
+    --accent: #3b82f6;
+    --ok: #34d399;
+    --err: #f87171;
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f7f6;
+      --surface: #ffffff;
+      --surface-2: #eef2f1;
+      --ink: #172026;
+      --muted: #58656e;
+      --faint: #8b95a0;
+      --rule: #dde2e2;
+      --search: #a8631a;
+      --search-bg: #fbeee0;
+      --home: #1a7e73;
+      --home-bg: #e2f4f1;
+      --ask: #6a4bb5;
+      --ask-bg: #efeafd;
+      --accent: #1a73e8;
+      --ok: #15803d;
+      --err: #d93025;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .top-wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 22px 24px 10px;
+  }
+  .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .title-block h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .subtitle {
+    margin-top: 4px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .kbd-inline {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .status-pill {
+    font-size: 0.8rem;
+    font-weight: 500;
+    min-width: 110px;
+    text-align: right;
+  }
+  .status-pill.ok { color: var(--ok); }
+  .status-pill.err { color: var(--err); }
+  .btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .legend .item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+  .swatch.search { background: var(--search); }
+  .swatch.home { background: var(--home); }
+  .swatch.ask { background: var(--ask); }
+
+  .global-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    margin-bottom: 14px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .global-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .global-bar input[type="number"] {
+    width: 48px;
+    height: 24px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-family: var(--mono);
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  #filter {
+    flex: 1;
+    min-width: 240px;
+    height: 38px;
+    padding: 0 13px;
+    border-radius: 9px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.92rem;
+    outline: none;
+  }
+  #filter:focus {
+    border-color: var(--home);
+    box-shadow: 0 0 0 2px var(--home-bg);
+  }
+  .count-label {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .form-title {
+    font-weight: 600;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .form-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .form-grid input {
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.84rem;
+  }
+  .span-2 { grid-column: span 2; }
+  .form-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 10px;
+    font-size: 0.82rem;
+  }
+  .form-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .form-err {
+    color: var(--err);
+    font-size: 0.8rem;
+    margin-right: auto;
+  }
+
+  .fav-wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px 14px;
+  }
+  .fav-head {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-bottom: 7px;
+  }
+  .fav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .fav-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .fav-chip:hover { background: var(--surface-2); }
+  .fav-chip .code {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 0.76rem;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+  }
+  .fav-x {
+    border: none;
+    background: none;
+    color: var(--faint);
+    cursor: pointer;
+    padding: 0 2px;
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+  .fav-x:hover { color: var(--search); }
+
+  .grid {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px 48px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card[data-empty="true"] { display: none; }
+  .card-head {
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--rule);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: rgba(255, 255, 255, 0.025); }
+  .row[hidden] { display: none; }
+
+  .star {
+    border: none;
+    background: none;
+    color: var(--faint);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 2px;
+    line-height: 1;
+    flex: none;
+  }
+  .star[aria-pressed="true"] { color: var(--search); }
+  .star:hover { color: var(--search); }
+
+  .code-pill {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 0.78rem;
+    min-width: 34px;
+    text-align: center;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    flex: none;
+  }
+  .info {
+    flex: 1;
+    min-width: 0;
+  }
+  .site-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .site-url {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toggles {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+  .pill-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.68rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .pill-toggle input {
+    width: 11px;
+    height: 11px;
+    margin: 0;
+    cursor: pointer;
+  }
+  .pill-toggle.active-reuse {
+    border-color: var(--home);
+    background: var(--home-bg);
+    color: var(--home);
+  }
+  .pill-toggle.active-reload {
+    border-color: var(--search);
+    background: var(--search-bg);
+    color: var(--search);
+  }
+  .pill-toggle.active-focus {
+    border-color: var(--ask);
+    background: var(--ask-bg);
+    color: var(--ask);
+  }
+  .pill-toggle.disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .row-actions {
+    display: flex;
+    gap: 3px;
+    flex: none;
+  }
+  .icon-btn {
+    border: 1px solid transparent;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    padding: 2px 5px;
+    border-radius: 4px;
+  }
+  .icon-btn:hover {
+    background: var(--surface-2);
+    border-color: var(--rule);
+    color: var(--ink);
+  }
+  .icon-btn.del:hover {
+    color: var(--err);
+    border-color: var(--err);
+  }
+  @media (max-width: 720px) {
+    .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .span-2 { grid-column: span 2; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+<script defer src="define.js" blocking="render"></script>
+<script type="module" src="async_bg.js" blocking="render"></script>
+<script type="module" src="options_map.js" blocking="render"></script>
+<script src="loader.js" async></script>
+</head>
+<body>
+  <div class="top-wrap">
+    <div class="header-row">
+      <div class="title-block">
+        <h1>Vimium Shortcut Map</h1>
+        <div class="subtitle"><span class="kbd-inline">Ctrl G</span> + site kodu · Canlı Vimium C arayüzü (değişiklikler anında kaydedilir)</div>
+      </div>
+      <div class="header-actions">
+        <span id="mapStatus" class="status-pill"></span>
+        <button id="mapAddBtn" type="button" class="btn btn-primary">+ Yeni Site Ekle</button>
+        <a href="options.html" class="btn">Vimium Options</a>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span class="item"><span class="swatch home"></span><strong>Sekme</strong>: Space ile açık sekmeye geç</span>
+      <span class="item"><span class="swatch search"></span><strong>Yenile</strong>: Geçince sayfayı yenile</span>
+      <span class="item"><span class="swatch ask"></span><strong>Odak</strong>: Arama kutusuna odaklan</span>
+      <span class="item"><span class="kbd-inline">Shift+Space</span>: Her zaman yeni sekme</span>
+    </div>
+
+    <div class="global-bar">
+      <label>Otomatik gecikme (sn):
+        <input id="gDelay" type="number" min="0" max="10" step="1">
+      </label>
+      <label><input id="gSpaceHome" type="checkbox"> Boşta Space ile git</label>
+      <label><input id="gSelectedPrompt" type="checkbox"> Seçili metni Vomnibar'da göster</label>
+      <label><input id="gDirectHome" type="checkbox"> Ctrl+Shift+G doğrudan ana sayfa</label>
+      <label><input id="gFocusHome" type="checkbox"> Varsayılan arama odağı</label>
+    </div>
+
+    <div class="search-row">
+      <input id="filter" type="search" placeholder="Kod, site adı, kategori veya URL ara… (örn: yy, amazon, maps)" autocomplete="off" spellcheck="false">
+      <span id="mapCount" class="count-label">0 shortcuts</span>
+    </div>
+
+    <div id="mapForm" class="form-card" hidden>
+      <div id="mapFormTitle" class="form-title">Yeni Site Kısayolu Ekle</div>
+      <div class="form-grid">
+        <label>Tetikleyici (Ctrl+g + ...)
+          <input id="mfTrigger" type="text" placeholder="örn: ab, me, yt" autocomplete="off">
+        </label>
+        <label>Kod (keyword)
+          <input id="mfKeyword" type="text" placeholder="örn: ab" autocomplete="off">
+        </label>
+        <label>Site Adı
+          <input id="mfLabel" type="text" placeholder="örn: Amazon Bestellung" autocomplete="off">
+        </label>
+        <label>Kategori
+          <input id="mfCategory" type="text" placeholder="örn: Amazon, Google, Diğer" autocomplete="off">
+        </label>
+        <label class="span-2">Arama URL (%s ile)
+          <input id="mfSearchUrl" type="url" placeholder="https://example.com/search?q=%s" autocomplete="off">
+        </label>
+        <label class="span-2">Ana Sayfa URL (blank=)
+          <input id="mfBlankUrl" type="url" placeholder="https://example.com/" autocomplete="off">
+        </label>
+      </div>
+      <div class="form-checks">
+        <label><input id="mfReuse" type="checkbox"> Mevcut sekme (Space ile açık sekmeye geç)</label>
+        <label><input id="mfReload" type="checkbox"> Yenile (geçince yenile)</label>
+        <label><input id="mfFocus" type="checkbox"> Arama kutusuna odaklan</label>
+      </div>
+      <div class="form-actions">
+        <span id="mfError" class="form-err"></span>
+        <button id="mfCancel" type="button" class="btn">İptal</button>
+        <button id="mfSave" type="button" class="btn btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fav-wrap">
+    <div class="fav-head">Favourites · tıkla filtrele · yıldızla sabitle</div>
+    <div id="favBar" class="fav-bar"></div>
+  </div>
+
+  <div id="grid" class="grid"></div>
+</body>
+</html>

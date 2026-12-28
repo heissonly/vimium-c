@@ -330,10 +330,10 @@ export const curPagePath_ = useTopLevelAwait ? curPath : 0 as never
   Promise.all(
     pageLangs_.split(",").map(lang => // @ts-ignore
     import(
-      `/i18n/${lang}/${curPath === "show" ? "action" : curPath}.js`)))
+      `/i18n/${lang}/${curPath === "show" || curPath === "shortcuts_map" ? "action" : curPath}.js`)))
 ) :
 void Promise.all(pageLangs_.split(",").map((lang): Promise<string | null> => {
-  const langFile = `/i18n/${lang}/${curPath === "show" ? "action" : curPath}.${Build.NDEBUG ? "js" : "json"}`
+  const langFile = `/i18n/${lang}/${curPath === "show" || curPath === "shortcuts_map" ? "action" : curPath}.${Build.NDEBUG ? "js" : "json"}`
   const p = (!OnChrome || Build.MinCVer >= BrowserVer.MinFetchExtensionFiles
       || CurCVer_ >= BrowserVer.MinFetchExtensionFiles ? (fetch as ValidFetch)(langFile).then(r => r.text())
       : new Promise<string>((resolve): void => {

@@ -1,0 +1,725 @@
+import { $, post_ } from "./async_bg"
+import { kPgReq } from "../background/page_messages"
+
+interface SiteShortcutRule {
+  reuse?: boolean
+  reload?: boolean
+  focus?: boolean
+}
+
+interface ParsedEngine {
+  keyword: string
+  aliases: string[]
+  searchUrl: string
+  blankUrl: string
+  label: string
+  category: string
+  lineIndex: number
+}
+
+interface ShortcutItem {
+  trigger: string
+  keyword: string
+  searchUrl: string
+  blankUrl: string
+  label: string
+  category: string
+  hasMapping: boolean
+  hasEngine: boolean
+}
+
+const STORE_FAVS = "vcMapFavs_v1"
+const DEFAULT_FAVS = ["gg", "ww", "yy", "tr", "aa", "map"]
+
+const parseRulesJson = (raw: string): Dict<SiteShortcutRule> => {
+  const out: Dict<SiteShortcutRule> = Object.create(null)
+  if (!raw || !raw.trim()) { return out }
+  try {
+    const parsed = JSON.parse(raw) as Dict<SiteShortcutRule> | null
+    if (parsed && typeof parsed === "object") {
+      for (const k in parsed) {
+        const v = parsed[k]
+        if (v && typeof v === "object") {
+          out[k] = {
+            reuse: !!v.reuse,
+            reload: !!v.reload,
+            focus: typeof v.focus === "boolean" ? v.focus : undefined
+          }
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  return out
+}
+
+const serializeRulesJson = (rules: Dict<SiteShortcutRule>): string => {
+  const clean: Dict<SiteShortcutRule> = Object.create(null)
+  for (const k of Object.keys(rules).sort()) {
+    const r = rules[k]
+    if (!r) { continue }
+    const entry: SiteShortcutRule = {}
+    if (r.reuse) { entry.reuse = true }
+    if (r.reuse && r.reload) { entry.reload = true }
+    if (typeof r.focus === "boolean") { entry.focus = r.focus }
+    if (entry.reuse || entry.reload || typeof entry.focus === "boolean") {
+      clean[k] = entry
+    }
+  }
+  return Object.keys(clean).length ? JSON.stringify(clean) : ""
+}
+
+const parseSearchEnginesWithCats = (text: string): Map<string, ParsedEngine> => {
+  const map = new Map<string, ParsedEngine>()
+  const lines = text.split("\n")
+  let currentCat = "Genel"
+  const catRe = <RegExpOne> /^#\s*=+\s*(.+?)\s*=*\s*$/
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line) { continue }
+    if (line.startsWith("#")) {
+      const m = catRe.exec(line)
+      if (m && m[1]) { currentCat = m[1].trim() }
+      continue
+    }
+    const colon = line.indexOf(":")
+    if (colon <= 0) { continue }
+    const left = line.slice(0, colon).trim()
+    const right = line.slice(colon + 1).trim()
+    if (!left || !right || left.includes(" ")) { continue }
+    const aliases = left.split("|").map(s => s.trim()).filter(Boolean)
+    if (!aliases.length) { continue }
+    const tokens = right.split(<RegExpOne> /\s+/)
+    const searchUrl = tokens[0] || ""
+    let blankUrl = ""
+    const labelParts: string[] = []
+    for (let j = 1; j < tokens.length; j++) {
+      const tok = tokens[j]
+      if (!blankUrl && tok.startsWith("blank=")) {
+        blankUrl = tok.slice(6)
+      } else {
+        labelParts.push(tok)
+      }
+    }
+    let label = labelParts.join(" ").trim()
+    if (label.startsWith("#")) { label = label.slice(1).trim() }
+    const entry: ParsedEngine = {
+      keyword: aliases[0],
+      aliases,
+      searchUrl,
+      blankUrl,
+      label,
+      category: currentCat,
+      lineIndex: i
+    }
+    for (const alias of aliases) {
+      if (!map.has(alias)) { map.set(alias, entry) }
+    }
+  }
+  return map
+}
+
+const parseKeyMappingsTriggers = (text: string): Array<{ trigger: string; keyword: string; comment: string }> => {
+  const list: Array<{ trigger: string; keyword: string; comment: string }> = []
+  const seen: Dict<1> = Object.create(null)
+  const lines = text.split("\n")
+  const openRe = <RegExpOne> /^run\s+<v-open>(\S+)\s+o2\?:<v-ask>\S+\s+(\S+)(?:\s+#\s*(.*))?$/
+  const askRe = <RegExpOne> /^run\s+<v-ask>(\S+)\s+Vomnibar\.activateInNewTab\s+.*keyword="([^"]+)"(?:\s+[^#]*)?(?:#\s*(.*))?$/
+  const openMap = new Map<string, { keyword: string; comment: string }>()
+  const askMap = new Map<string, { keyword: string; comment: string }>()
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line || line.startsWith("#")) { continue }
+    let m = openRe.exec(line)
+    if (m) { openMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() }); continue }
+    m = askRe.exec(line)
+    if (m) { askMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() }) }
+  }
+  openMap.forEach((info, trigger) => {
+    const ask = askMap.get(trigger)
+    const kw = ask && ask.keyword !== info.keyword ? ask.keyword : info.keyword
+    seen[trigger] = 1
+    list.push({ trigger, keyword: kw, comment: info.comment || (ask ? ask.comment : "") })
+  })
+  askMap.forEach((info, trigger) => {
+    if (!seen[trigger]) { list.push({ trigger, keyword: info.keyword, comment: info.comment }) }
+  })
+  return list
+}
+
+const escapeRe = (s: string): string => s.replace(<RegExpG> /[.*+?^${}()|[\]\\]/g, "\\$&")
+
+const buildEngineLine = (keyword: string, searchUrl: string, blankUrl: string, label: string): string => {
+  const urlPart = searchUrl.trim() || blankUrl.trim()
+  const parts = [`${keyword.trim()}: ${urlPart}`]
+  if (blankUrl.trim() && blankUrl.trim() !== urlPart) { parts.push(`blank=${blankUrl.trim()}`) }
+  if (label.trim()) { parts.push(`#${label.trim()}`) }
+  return parts.join(" ")
+}
+
+const upsertEngineInText = (text: string, oldKeyword: string, newKeyword: string
+    , searchUrl: string, blankUrl: string, label: string, category: string): string => {
+  const newLine = buildEngineLine(newKeyword, searchUrl, blankUrl, label)
+  const lines = text.split("\n")
+  let replaced = false
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim()
+    if (!trimmed || trimmed.startsWith("#")) { continue }
+    const colon = trimmed.indexOf(":")
+    if (colon <= 0) { continue }
+    const aliases = trimmed.slice(0, colon).trim().split("|").map(s => s.trim())
+    if (aliases.includes(oldKeyword) || aliases.includes(newKeyword)) {
+      if (!replaced) { lines[i] = newLine; replaced = true }
+    }
+  }
+  if (!replaced) {
+    const cat = category.trim()
+    if (cat) {
+      const catRe = new RegExp(`^#\\s*=+\\s*${escapeRe(cat)}\\s*=*\\s*$`, "i")
+      const idx = lines.findIndex(l => catRe.test(l.trim()))
+      if (idx >= 0) {
+        let insertAt = idx + 1
+        while (insertAt < lines.length && lines[insertAt].trim() !== "" && !lines[insertAt].trim().startsWith("# ===")) {
+          insertAt++
+        }
+        lines.splice(insertAt, 0, newLine)
+        return lines.join("\n")
+      }
+      if (lines.length && lines[lines.length - 1].trim() !== "") { lines.push("") }
+      lines.push(`# ===== ${cat} =====`, newLine)
+    } else {
+      if (lines.length && lines[lines.length - 1].trim() !== "") { lines.push("") }
+      lines.push(newLine)
+    }
+  }
+  return lines.join("\n")
+}
+
+const removeEngineFromText = (text: string, keyword: string): string =>
+    text.split("\n").filter(raw => {
+      const trimmed = raw.trim()
+      if (!trimmed || trimmed.startsWith("#")) { return true }
+      const colon = trimmed.indexOf(":")
+      if (colon <= 0) { return true }
+      return !trimmed.slice(0, colon).trim().split("|").map(s => s.trim()).includes(keyword)
+    }).join("\n")
+
+const upsertKeyMappingInText = (text: string, oldTrigger: string, newTrigger: string
+    , keyword: string, label: string): string => {
+  const comment = label.trim() ? `     #${label.trim()}` : ""
+  const openLine = `run <v-open>${newTrigger} o2?:<v-ask>${newTrigger} ${keyword}${comment}`
+  const homeLine = `run <v-home>${newTrigger} autoOpen#homeOnly&copied=false&keyword="${keyword}"`
+  const askLine = `run <v-ask>${newTrigger} Vomnibar.activateInNewTab keyword="${keyword}" engines="search"${comment}`
+
+  let lines = text.split("\n")
+  const matchTrig = oldTrigger ? `(?:${escapeRe(oldTrigger)}|${escapeRe(newTrigger)})` : escapeRe(newTrigger)
+  const openRe = new RegExp(`^\\s*run\\s+<v-open>${matchTrig}\\s+`)
+  const homeRe = new RegExp(`^\\s*run\\s+<v-home>${matchTrig}\\s+`)
+  const askRe = new RegExp(`^\\s*run\\s+<v-ask>${matchTrig}\\s+`)
+
+  let rOpen = false, rHome = false, rAsk = false
+  lines = lines.filter(line => {
+    if (openRe.test(line)) { if (!rOpen) { rOpen = true; return true } return false }
+    if (homeRe.test(line)) { if (!rHome) { rHome = true; return true } return false }
+    if (askRe.test(line)) { if (!rAsk) { rAsk = true; return true } return false }
+    return true
+  })
+  if (rOpen) { const i = lines.findIndex(l => openRe.test(l)); if (i >= 0) { lines[i] = openLine } }
+  if (rHome) { const i = lines.findIndex(l => homeRe.test(l)); if (i >= 0) { lines[i] = homeLine } }
+  if (rAsk) { const i = lines.findIndex(l => askRe.test(l)); if (i >= 0) { lines[i] = askLine } }
+
+  const insertAfterLast = (prefix: string, newLine: string): void => {
+    let last = -1
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim().startsWith(prefix)) { last = i }
+    }
+    if (last >= 0) { lines.splice(last + 1, 0, newLine) } else { lines.push(newLine) }
+  }
+  if (!rOpen) { insertAfterLast("run <v-open>", openLine) }
+  if (!rHome) { insertAfterLast("run <v-home>", homeLine) }
+  if (!rAsk) { insertAfterLast("run <v-ask>", askLine) }
+  return lines.join("\n")
+}
+
+const removeKeyMappingFromText = (text: string, trigger: string): string => {
+  if (!trigger) { return text }
+  const re = new RegExp(`^\\s*run\\s+<(?:v-open|v-home|v-ask)>${escapeRe(trigger)}\\s+`)
+  return text.split("\n").filter(line => !re.test(line)).join("\n")
+}
+
+const runMapPage = async (): Promise<void> => {
+  const grid = $<HTMLElement>("#grid")
+  const favBar = $<HTMLElement>("#favBar")
+  const filterEl = $<HTMLInputElement>("#filter")
+  const countEl = $<HTMLElement>("#mapCount")
+  const statusEl = $<HTMLElement>("#mapStatus")
+  const addBtn = $<HTMLButtonElement>("#mapAddBtn")
+  const formEl = $<HTMLElement>("#mapForm")
+  const formTitle = $<HTMLElement>("#mapFormTitle")
+  const mfTrigger = $<HTMLInputElement>("#mfTrigger")
+  const mfKeyword = $<HTMLInputElement>("#mfKeyword")
+  const mfLabel = $<HTMLInputElement>("#mfLabel")
+  const mfCategory = $<HTMLInputElement>("#mfCategory")
+  const mfSearchUrl = $<HTMLInputElement>("#mfSearchUrl")
+  const mfBlankUrl = $<HTMLInputElement>("#mfBlankUrl")
+  const mfReuse = $<HTMLInputElement>("#mfReuse")
+  const mfReload = $<HTMLInputElement>("#mfReload")
+  const mfFocus = $<HTMLInputElement>("#mfFocus")
+  const mfError = $<HTMLElement>("#mfError")
+  const mfSave = $<HTMLButtonElement>("#mfSave")
+  const mfCancel = $<HTMLButtonElement>("#mfCancel")
+
+  const gDelay = $<HTMLInputElement>("#gDelay")
+  const gSpaceHome = $<HTMLInputElement>("#gSpaceHome")
+  const gSelectedPrompt = $<HTMLInputElement>("#gSelectedPrompt")
+  const gDirectHome = $<HTMLInputElement>("#gDirectHome")
+  const gFocusHome = $<HTMLInputElement>("#gFocusHome")
+
+  let defaults: SettingsNS.SettingsWithDefaults
+  let cache: Partial<SettingsNS.SettingsWithDefaults>
+  let editing: { trigger: string; keyword: string } | null = null
+  let kwTouched = false
+  let statusTimer = 0
+
+  const setStatus = (msg: string, isErr?: boolean): void => {
+    statusEl.textContent = msg
+    statusEl.className = "status-pill" + (isErr ? " err" : msg ? " ok" : "")
+    if (statusTimer) { clearTimeout(statusTimer) }
+    if (msg && !isErr) {
+      statusTimer = setTimeout(() => { statusEl.textContent = ""; statusEl.className = "status-pill" }, 2400)
+    }
+  }
+
+  const getVal = <K extends keyof SettingsNS.SettingsWithDefaults>(key: K): SettingsNS.SettingsWithDefaults[K] =>
+      (cache[key] !== undefined ? cache[key] : defaults[key]) as SettingsNS.SettingsWithDefaults[K]
+
+  const saveKey = async <K extends keyof SettingsNS.SettingsWithDefaults>(key: K
+      , val: SettingsNS.SettingsWithDefaults[K]): Promise<void> => {
+    setStatus("Kaydediliyor...")
+    try {
+      const sendVal = val === defaults[key] ? null : val
+      const res = await post_(kPgReq.setSetting, { key, val: sendVal })
+      cache[key] = (res !== null ? res : val) as never
+      setStatus("Otomatik kaydedildi ✓")
+    } catch {
+      setStatus("Kaydetme hatası!", true)
+    }
+  }
+
+  const loadFavs = (): string[] => {
+    try {
+      const raw = localStorage.getItem(STORE_FAVS)
+      if (raw) {
+        const arr = JSON.parse(raw) as string[]
+        if (Array.isArray(arr)) { return arr }
+      }
+    } catch { /* ignore */ }
+    return DEFAULT_FAVS.slice()
+  }
+  const saveFavs = (favs: string[]): void => {
+    try { localStorage.setItem(STORE_FAVS, JSON.stringify(favs)) } catch { /* ignore */ }
+  }
+  let favs = loadFavs()
+
+  const collectItems = (): ShortcutItem[] => {
+    const engines = parseSearchEnginesWithCats(getVal("searchEngines") || "")
+    const triggers = parseKeyMappingsTriggers(getVal("keyMappings") || "")
+    const usedKw: Dict<1> = Object.create(null)
+    const items: ShortcutItem[] = []
+
+    for (const t of triggers) {
+      const eng = engines.get(t.keyword)
+      usedKw[t.keyword] = 1
+      if (eng) { for (const a of eng.aliases) { usedKw[a] = 1 } }
+      items.push({
+        trigger: t.trigger,
+        keyword: t.keyword,
+        searchUrl: eng ? eng.searchUrl : "",
+        blankUrl: eng ? eng.blankUrl : "",
+        label: t.comment || (eng ? eng.label : "") || t.keyword,
+        category: eng ? eng.category : "Diğer",
+        hasMapping: true,
+        hasEngine: !!eng
+      })
+    }
+    const seenLines: Dict<1> = Object.create(null)
+    engines.forEach(eng => {
+      const lk = "" + eng.lineIndex
+      if (seenLines[lk]) { return }
+      seenLines[lk] = 1
+      if (eng.aliases.some(a => !!usedKw[a])) { return }
+      items.push({
+        trigger: "",
+        keyword: eng.keyword,
+        searchUrl: eng.searchUrl,
+        blankUrl: eng.blankUrl,
+        label: eng.label || eng.keyword,
+        category: eng.category,
+        hasMapping: false,
+        hasEngine: true
+      })
+    })
+    return items
+  }
+
+  const updateRule = (keyword: string, patch: Partial<SiteShortcutRule>): void => {
+    const rules = parseRulesJson(getVal("siteShortcutRules") || "")
+    const prev = rules[keyword] || {}
+    const next: SiteShortcutRule = {
+      reuse: patch.reuse !== undefined ? patch.reuse : !!prev.reuse,
+      reload: patch.reload !== undefined ? patch.reload : !!prev.reload,
+      focus: patch.focus !== undefined ? patch.focus : prev.focus
+    }
+    if (!next.reuse) { next.reload = false }
+    rules[keyword] = next
+    void saveKey("siteShortcutRules", serializeRulesJson(rules))
+  }
+
+  const openForm = (item: ShortcutItem | null): void => {
+    mfError.textContent = ""
+    const rules = parseRulesJson(getVal("siteShortcutRules") || "")
+    const globalFocus = !!getVal("siteShortcutFocusHome")
+    if (item) {
+      editing = { trigger: item.trigger, keyword: item.keyword }
+      kwTouched = true
+      formTitle.textContent = `Kısayolu Düzenle (${item.keyword})`
+      mfTrigger.value = item.trigger
+      mfKeyword.value = item.keyword
+      mfLabel.value = item.label
+      mfCategory.value = item.category
+      mfSearchUrl.value = item.searchUrl
+      mfBlankUrl.value = item.blankUrl
+      const r = rules[item.keyword]
+      mfReuse.checked = !!(r && r.reuse)
+      mfReload.checked = !!(r && r.reuse && r.reload)
+      mfReload.disabled = !mfReuse.checked
+      mfFocus.checked = r && typeof r.focus === "boolean" ? r.focus : globalFocus
+    } else {
+      editing = null
+      kwTouched = false
+      formTitle.textContent = "Yeni Site Kısayolu Ekle"
+      mfTrigger.value = ""
+      mfKeyword.value = ""
+      mfLabel.value = ""
+      mfCategory.value = ""
+      mfSearchUrl.value = ""
+      mfBlankUrl.value = ""
+      mfReuse.checked = false
+      mfReload.checked = false
+      mfReload.disabled = true
+      mfFocus.checked = globalFocus
+    }
+    formEl.hidden = false
+    mfTrigger.focus()
+  }
+
+  const closeForm = (): void => {
+    formEl.hidden = true
+    editing = null
+    mfError.textContent = ""
+  }
+
+  const renderFavs = (items: ShortcutItem[]): void => {
+    favBar.textContent = ""
+    const byId: Dict<ShortcutItem> = Object.create(null)
+    for (const it of items) {
+      const id = it.trigger || it.keyword
+      if (!byId[id]) { byId[id] = it }
+    }
+    for (const id of favs) {
+      const it = byId[id]
+      if (!it) { continue }
+      const chip = document.createElement("div")
+      chip.className = "fav-chip"
+      const codeSpan = document.createElement("span")
+      codeSpan.className = "code"
+      codeSpan.textContent = it.trigger || it.keyword
+      const nameSpan = document.createElement("span")
+      nameSpan.textContent = it.label
+      const xBtn = document.createElement("button")
+      xBtn.type = "button"
+      xBtn.className = "fav-x"
+      xBtn.textContent = "×"
+      xBtn.title = "Favorilerden çıkar"
+      xBtn.onclick = (ev): void => {
+        ev.stopPropagation()
+        favs = favs.filter(f => f !== id)
+        saveFavs(favs)
+        render()
+      }
+      chip.onclick = (): void => {
+        filterEl.value = it.trigger || it.keyword
+        applyFilter()
+      }
+      chip.append!(codeSpan, nameSpan, xBtn)
+      favBar.appendChild(chip)
+    }
+  }
+
+  let totalItems = 0
+
+  const applyFilter = (): void => {
+    const q = (filterEl.value || "").trim().toLowerCase()
+    let visible = 0
+    for (let i = 0; i < grid.children.length; i++) {
+      const card = grid.children[i] as HTMLElement
+      const rows = card.querySelectorAll(".row")
+      let any = false
+      for (let j = 0; j < rows.length; j++) {
+        const row = rows[j] as HTMLElement
+        const key = row.getAttribute("data-key") || ""
+        const match = !q || key.includes(q)
+        row.hidden = !match
+        if (match) { any = true; visible++ }
+      }
+      card.setAttribute("data-empty", any ? "false" : "true")
+    }
+    countEl.textContent = (q ? `${visible} / ${totalItems}` : `${totalItems}`) + " shortcuts"
+  }
+
+  const render = (): void => {
+    const items = collectItems()
+    totalItems = items.length
+    const rules = parseRulesJson(getVal("siteShortcutRules") || "")
+    const globalFocus = !!getVal("siteShortcutFocusHome")
+    renderFavs(items)
+
+    const groups = new Map<string, ShortcutItem[]>()
+    for (const it of items) {
+      const cat = it.category || "Diğer"
+      let arr = groups.get(cat)
+      if (!arr) { arr = []; groups.set(cat, arr) }
+      arr.push(it)
+    }
+
+    grid.textContent = ""
+    groups.forEach((groupItems, catName) => {
+      const card = document.createElement("div")
+      card.className = "card"
+      const head = document.createElement("div")
+      head.className = "card-head"
+      head.textContent = catName
+      card.appendChild(head)
+
+      for (const item of groupItems) {
+        const id = item.trigger || item.keyword
+        const rule = rules[item.keyword]
+        const isReuse = !!(rule && rule.reuse)
+        const isReload = !!(rule && rule.reuse && rule.reload)
+        const isFocus = rule && typeof rule.focus === "boolean" ? rule.focus : globalFocus
+
+        const row = document.createElement("div")
+        row.className = "row"
+        row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl}`.toLowerCase())
+
+        const starBtn = document.createElement("button")
+        starBtn.type = "button"
+        starBtn.className = "star"
+        const isFav = favs.includes(id)
+        starBtn.setAttribute("aria-pressed", isFav ? "true" : "false")
+        starBtn.textContent = isFav ? "★" : "☆"
+        starBtn.title = "Favorilere ekle/çıkar"
+        starBtn.onclick = (): void => {
+          favs = favs.includes(id) ? favs.filter(f => f !== id) : favs.concat([id])
+          saveFavs(favs)
+          render()
+        }
+
+        const codeEl = document.createElement("span")
+        codeEl.className = "code-pill"
+        codeEl.textContent = item.trigger || item.keyword
+        if (item.trigger && item.trigger !== item.keyword) {
+          codeEl.title = `Kod: ${item.keyword}`
+        }
+
+        const infoEl = document.createElement("div")
+        infoEl.className = "info"
+        const nameEl = document.createElement("div")
+        nameEl.className = "site-name"
+        nameEl.textContent = item.label
+        const urlEl = document.createElement("div")
+        urlEl.className = "site-url"
+        urlEl.textContent = (item.blankUrl || item.searchUrl).replace(<RegExpOne> /^https?:\/\/(www\.)?/, "")
+        urlEl.title = [item.searchUrl ? `Arama: ${item.searchUrl}` : "", item.blankUrl ? `Ana sayfa: ${item.blankUrl}` : ""]
+            .filter(Boolean).join("\n")
+        infoEl.append!(nameEl, urlEl)
+
+        const toggles = document.createElement("div")
+        toggles.className = "toggles"
+
+        const makePill = (text: string, checked: boolean, disabled: boolean, activeCls: string, title: string
+            , onChange: (val: boolean, lbl: HTMLLabelElement) => void) => {
+          const lbl = document.createElement("label")
+          lbl.className = "pill-toggle" + (checked ? " " + activeCls : "") + (disabled ? " disabled" : "")
+          lbl.title = title
+          const cb = document.createElement("input")
+          cb.type = "checkbox"
+          cb.checked = checked
+          cb.disabled = disabled
+          cb.onchange = (): void => {
+            lbl.classList.toggle(activeCls, cb.checked)
+            onChange(cb.checked, lbl)
+          }
+          const sp = document.createElement("span")
+          sp.textContent = text
+          lbl.append!(cb, sp)
+          return { lbl, cb }
+        }
+
+        const reloadObj = makePill("Yenile", isReload, !isReuse, "active-reload", "Açık sekmeye geçince yenile"
+            , (val) => { updateRule(item.keyword, { reuse: true, reload: val }) })
+        const reuseObj = makePill("Sekme", isReuse, false, "active-reuse", "Space ile açık sekmeye geç"
+            , (val) => {
+              reloadObj.cb.disabled = !val
+              reloadObj.lbl.classList.toggle("disabled", !val)
+              if (!val) {
+                reloadObj.cb.checked = false
+                reloadObj.lbl.classList.remove("active-reload")
+              }
+              updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
+            })
+        const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
+            , (val) => { updateRule(item.keyword, { focus: val }) })
+        toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+
+        const actions = document.createElement("div")
+        actions.className = "row-actions"
+        const editBtn = document.createElement("button")
+        editBtn.type = "button"
+        editBtn.className = "icon-btn"
+        editBtn.textContent = "✎"
+        editBtn.title = "Düzenle"
+        editBtn.onclick = (): void => { openForm(item) }
+
+        const delBtn = document.createElement("button")
+        delBtn.type = "button"
+        delBtn.className = "icon-btn del"
+        delBtn.textContent = "×"
+        delBtn.title = "Sil"
+        delBtn.onclick = (): void => {
+          void (async (): Promise<void> => {
+            if (item.hasEngine) {
+              await saveKey("searchEngines", removeEngineFromText(getVal("searchEngines") || "", item.keyword))
+            }
+            if (item.hasMapping) {
+              await saveKey("keyMappings", removeKeyMappingFromText(getVal("keyMappings") || "", item.trigger))
+            }
+            const r = parseRulesJson(getVal("siteShortcutRules") || "")
+            delete r[item.keyword]
+            await saveKey("siteShortcutRules", serializeRulesJson(r))
+            render()
+          })()
+        }
+        actions.append!(editBtn, delBtn)
+
+        row.append!(starBtn, codeEl, infoEl, toggles, actions)
+        card.appendChild(row)
+      }
+      grid.appendChild(card)
+    })
+    applyFilter()
+  }
+
+  const incomingQuery = (): string => {
+    let h = location.hash ? location.hash.slice(1) : ""
+    try { h = decodeURIComponent(h) } catch { /* ignore */ }
+    if (h) { return h }
+    const m = (<RegExpOne> /(?:^\?|&)q=([^&]+)/).exec(location.search)
+    if (m && m[1]) {
+      try { return decodeURIComponent(m[1].replace(<RegExpG> /\+/g, " ")) } catch { return m[1] }
+    }
+    return ""
+  }
+
+  const applyIncoming = (): void => {
+    filterEl.value = incomingQuery()
+    applyFilter()
+  }
+
+  // Load settings from background
+  const [defRes, cacheRes] = await Promise.all([
+    post_(kPgReq.settingsDefaults),
+    post_(kPgReq.settingsCache)
+  ])
+  defaults = defRes[0]
+  cache = cacheRes
+
+  // Wire global controls
+  gDelay.value = "" + getVal("siteShortcutDelaySeconds")
+  gSpaceHome.checked = !!getVal("siteShortcutSpaceHome")
+  gSelectedPrompt.checked = !!getVal("siteShortcutSelectedPrompt")
+  gDirectHome.checked = !!getVal("siteShortcutDirectHome")
+  gFocusHome.checked = !!getVal("siteShortcutFocusHome")
+
+  gDelay.onchange = (): void => {
+    const n = Math.max(0, Math.min(10, parseInt(gDelay.value, 10) || 0))
+    gDelay.value = "" + n
+    void saveKey("siteShortcutDelaySeconds", n)
+  }
+  gSpaceHome.onchange = (): void => { void saveKey("siteShortcutSpaceHome", gSpaceHome.checked) }
+  gSelectedPrompt.onchange = (): void => { void saveKey("siteShortcutSelectedPrompt", gSelectedPrompt.checked) }
+  gDirectHome.onchange = (): void => { void saveKey("siteShortcutDirectHome", gDirectHome.checked) }
+  gFocusHome.onchange = (): void => {
+    void saveKey("siteShortcutFocusHome", gFocusHome.checked).then(render)
+  }
+
+  // Form events
+  mfReuse.onchange = (): void => {
+    mfReload.disabled = !mfReuse.checked
+    if (!mfReuse.checked) { mfReload.checked = false }
+  }
+  mfTrigger.oninput = (): void => {
+    if (!editing && !kwTouched) { mfKeyword.value = mfTrigger.value.trim() }
+  }
+  mfKeyword.oninput = (): void => { kwTouched = !!mfKeyword.value.trim() }
+  addBtn.onclick = (): void => { openForm(null) }
+  mfCancel.onclick = closeForm
+  mfSave.onclick = (): void => {
+    const trigger = mfTrigger.value.trim()
+    const keyword = mfKeyword.value.trim() || trigger
+    const label = mfLabel.value.trim()
+    const category = mfCategory.value.trim()
+    const searchUrl = mfSearchUrl.value.trim()
+    const blankUrl = mfBlankUrl.value.trim()
+    if (!keyword || (<RegExpOne> /\s/).test(keyword)) {
+      mfError.textContent = "Kod (keyword) boş olamaz ve boşluk içeremez."
+      return
+    }
+    if (trigger && (<RegExpOne> /\s/).test(trigger)) {
+      mfError.textContent = "Tetikleyici boşluk içeremez."
+      return
+    }
+    if (!searchUrl && !blankUrl) {
+      mfError.textContent = "En az bir Arama URL veya Ana Sayfa URL girmelisin."
+      return
+    }
+    void (async (): Promise<void> => {
+      const oldKw = editing ? editing.keyword : keyword
+      const oldTrig = editing ? editing.trigger : trigger
+      const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
+      await saveKey("searchEngines", newSe)
+      if (trigger) {
+        const newKm = upsertKeyMappingInText(getVal("keyMappings") || "", oldTrig, trigger, keyword, label)
+        await saveKey("keyMappings", newKm)
+      } else if (oldTrig) {
+        await saveKey("keyMappings", removeKeyMappingFromText(getVal("keyMappings") || "", oldTrig))
+      }
+      const r = parseRulesJson(getVal("siteShortcutRules") || "")
+      if (editing && editing.keyword !== keyword) { delete r[editing.keyword] }
+      r[keyword] = {
+        reuse: mfReuse.checked,
+        reload: mfReuse.checked && mfReload.checked,
+        focus: mfFocus.checked
+      }
+      await saveKey("siteShortcutRules", serializeRulesJson(r))
+      closeForm()
+      render()
+    })()
+  }
+
+  filterEl.oninput = applyFilter
+  window.addEventListener("hashchange", applyIncoming)
+  render()
+  applyIncoming()
+}
+
+void runMapPage()
