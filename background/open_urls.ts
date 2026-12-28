@@ -192,12 +192,15 @@ const focusSearchInPage = (): boolean => {
             '[role="listbox"]',
             '.ytSearchboxComponentSuggestionsContainer',
             '.gstl_50', '.sbsb_a', '.sbdd_b', '.UUbT9', '.aajZCb',
-            '#omnibox-container [role="grid"]', '.Ddd0se',
+            '#omnibox-container [role="grid"]', '.Ddd0se', '.DAdBuc', '.jcoKVe', '.tBgtgb',
             '#nav-flyout-searchAjax', '.autocomplete-results-container'
           ].join(",") + '{display:none!important;visibility:hidden!important;pointer-events:none!important}'
           ;(doc.head || doc.documentElement)!.appendChild(styleEl)
         }
-        const cleanup = (): void => {
+        const armedAt = Date.now()
+        const cleanup = (ev?: Event): void => {
+          if (ev && ev.isTrusted === false) { return }
+          if (ev && ev.type === "blur" && Date.now() - armedAt < 400) { return }
           const cur = doc.getElementById(styleId)
           if (cur) { cur.remove() }
           el.removeEventListener("input", cleanup, true)
@@ -206,7 +209,11 @@ const focusSearchInPage = (): boolean => {
           el.removeEventListener("keydown", onKey, true)
         }
         const onKey = (ev: KeyboardEvent): void => {
-          if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Escape") { cleanup() }
+          if (!ev.isTrusted) { return }
+          const k = ev.key || ""
+          if (k === "ArrowDown" || k === "ArrowUp" || k === "Escape" || k.length === 1) {
+            cleanup(ev)
+          }
         }
         el.addEventListener("input", cleanup, true)
         el.addEventListener("blur", cleanup, true)
