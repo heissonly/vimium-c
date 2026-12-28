@@ -175,12 +175,14 @@ interface ParsedTriggerEntry {
   directReload?: boolean
   rawCommand: string
   comment: string
+  category?: string
 }
 
 const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
   const list: ParsedTriggerEntry[] = []
   const seen: Dict<1> = Object.create(null)
   const lines = text.split("\n")
+  const catRe = <RegExpOne> /^#\s*=+\s*(.+?)\s*=*\s*$/
   const openO2Re = <RegExpOne> /^run\s+<v-open>(\S+)\s+o2\?:<v-ask>\S+\s+(\S+)(?:\s+#\s*(.*))?$/
   const askKwRe = <RegExpOne> /^run\s+<v-ask>(\S+)\s+Vomnibar\.activateInNewTab\s+.*keyword="([^"]+)"(?:\s+[^#]*)?(?:#\s*(.*))?$/
   const openGenericRe = <RegExpOne> /^run\s+<v-open>(\S+)\s+(.+)$/
@@ -188,11 +190,17 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
   const vomnibarQueryRe = <RegExpOne> /^Vomnibar\.\S+\s+.*query="([^"]+)"/
 
   const openMap = new Map<string, ParsedTriggerEntry>()
-  const askKwMap = new Map<string, { keyword: string; comment: string }>()
+  const askKwMap = new Map<string, { keyword: string; comment: string; category: string }>()
+  let currentCat = ""
 
   for (const raw of lines) {
     const line = raw.trim()
-    if (!line || line.startsWith("#")) { continue }
+    if (!line) { continue }
+    if (line.startsWith("#")) {
+      const cm = catRe.exec(line)
+      if (cm && cm[1]) { currentCat = cm[1].trim() }
+      continue
+    }
     let m = openO2Re.exec(line)
     if (m) {
       openMap.set(m[1], {
@@ -201,13 +209,14 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
         keyword: m[2],
         directUrl: "",
         rawCommand: "",
-        comment: (m[3] || "").trim()
+        comment: (m[3] || "").trim(),
+        category: currentCat
       })
       continue
     }
     m = askKwRe.exec(line)
     if (m) {
-      askKwMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() })
+      askKwMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim(), category: currentCat })
       continue
     }
     m = openGenericRe.exec(line)
@@ -230,7 +239,8 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
           directReuse: cmdPart.includes("reuseSite=true"),
           directReload: cmdPart.includes("reloadSite=true"),
           rawCommand: cmdPart,
-          comment
+          comment,
+          category: currentCat
         })
       } else {
         const qm = vomnibarQueryRe.exec(cmdPart)
@@ -240,7 +250,8 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
           keyword: trigger,
           directUrl: qm ? qm[1] : "",
           rawCommand: cmdPart,
-          comment
+          comment,
+          category: currentCat
         })
       }
     }
@@ -252,6 +263,7 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
       if (ask) {
         if (ask.keyword && ask.keyword !== info.keyword) { info.keyword = ask.keyword }
         if (!info.comment && ask.comment) { info.comment = ask.comment }
+        if (!info.category && ask.category) { info.category = ask.category }
       }
     }
     seen[trigger] = 1
@@ -265,11 +277,121 @@ const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
         keyword: info.keyword,
         directUrl: "",
         rawCommand: "",
-        comment: info.comment
+        comment: info.comment,
+        category: info.category
       })
     }
   })
   return list
+}
+
+const rebuildSearchEnginesByOrder = (text: string, orderedCats: string[], groups: Map<string, ShortcutItem[]>): string => {
+  const lines = text.split("\n")
+  const catRe = <RegExpOne> /^#\s*=+\s*(.+?)\s*=*\s*$/
+  const preamble: string[] = []
+  const byKw = new Map<string, string>()
+  const allRawEngines: string[] = []
+  let seenFirst = false
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (!seenFirst && (!trimmed || (trimmed.startsWith("#") && !catRe.test(trimmed)))) {
+      preamble.push(raw)
+      continue
+    }
+    if (!trimmed || trimmed.startsWith("#")) {
+      if (catRe.test(trimmed)) { seenFirst = true }
+      continue
+    }
+    seenFirst = true
+    const colon = trimmed.indexOf(":")
+    if (colon <= 0) { continue }
+    const aliases = trimmed.slice(0, colon).trim().split("|").map(s => s.trim()).filter(Boolean)
+    if (!aliases.length) { continue }
+    allRawEngines.push(raw)
+    for (const a of aliases) {
+      if (!byKw.has(a)) { byKw.set(a, raw) }
+    }
+  }
+  const usedRaw: Dict<1> = Object.create(null)
+  const out: string[] = []
+  while (preamble.length && !preamble[preamble.length - 1].trim()) { preamble.pop() }
+  if (preamble.length) { out.push(...preamble, "") }
+  for (const catName of orderedCats) {
+    const items = groups.get(catName) || []
+    const catLines: string[] = []
+    for (const it of items) {
+      if (it.kind !== "engine") { continue }
+      const rawLine = byKw.get(it.keyword)
+      if (rawLine && !usedRaw[rawLine]) {
+        usedRaw[rawLine] = 1
+        catLines.push(rawLine)
+      }
+    }
+    if (catLines.length) {
+      out.push(`# === ${catName} ===`, ...catLines, "")
+    }
+  }
+  const leftover = allRawEngines.filter(l => !usedRaw[l])
+  if (leftover.length) {
+    out.push("# === Diğer ===", ...leftover, "")
+  }
+  while (out.length && !out[out.length - 1].trim()) { out.pop() }
+  return out.join("\n")
+}
+
+const rebuildKeyMappingsByOrder = (text: string, orderedCats: string[], groups: Map<string, ShortcutItem[]>): string => {
+  const lines = text.split("\n")
+  const catRe = <RegExpOne> /^#\s*=+\s*(.+?)\s*=*\s*$/
+  const runRe = <RegExpOne> /^\s*run\s+<(?:v-open|v-home|v-ask)>(\S+)\s+/
+  const baseLines: string[] = []
+  const byTrig = new Map<string, string[]>()
+  const trigOrder: string[] = []
+
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    const rm = runRe.exec(raw)
+    if (rm && rm[1]) {
+      const trig = rm[1]
+      let arr = byTrig.get(trig)
+      if (!arr) { arr = []; byTrig.set(trig, arr); trigOrder.push(trig) }
+      arr.push(raw)
+      continue
+    }
+    if (catRe.test(trimmed)) { continue }
+    baseLines.push(raw)
+  }
+
+  while (baseLines.length && !baseLines[baseLines.length - 1].trim()) { baseLines.pop() }
+  const out: string[] = baseLines.length ? [...baseLines, ""] : []
+  const usedTrig: Dict<1> = Object.create(null)
+
+  for (const catName of orderedCats) {
+    const items = groups.get(catName) || []
+    const catLines: string[] = []
+    for (const it of items) {
+      const trig = it.trigger
+      if (!trig || usedTrig[trig]) { continue }
+      const arr = byTrig.get(trig)
+      if (arr && arr.length) {
+        usedTrig[trig] = 1
+        catLines.push(...arr)
+      }
+    }
+    if (catLines.length) {
+      out.push(`# === ${catName} ===`, ...catLines, "")
+    }
+  }
+  const leftoverLines: string[] = []
+  for (const trig of trigOrder) {
+    if (!usedTrig[trig]) {
+      leftoverLines.push(...byTrig.get(trig)!)
+    }
+  }
+  if (leftoverLines.length) {
+    out.push("# === Diğer ===", ...leftoverLines, "")
+  }
+  while (out.length && !out[out.length - 1].trim()) { out.pop() }
+  return out.join("\n")
 }
 
 const escapeRe = (s: string): string => s.replace(<RegExpG> /[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -589,7 +711,7 @@ const runMapPage = async (): Promise<void> => {
           blankUrl: t.directUrl,
           rawCommand: t.rawCommand,
           label: t.comment || inferLabelFromUrl(urlOrCmd, t.trigger),
-          category: inferCategory(urlOrCmd, t.trigger),
+          category: t.category || inferCategory(urlOrCmd, t.trigger),
           hasMapping: true,
           hasEngine: false
         })
@@ -783,6 +905,45 @@ const runMapPage = async (): Promise<void> => {
   let dragCardCat = ""
   let dragRowInfo: { cat: string; id: string } | null = null
 
+  const buildOrderedGroups = (items: ShortcutItem[]): { orderedCats: string[]; groups: Map<string, ShortcutItem[]> } => {
+    const groups = new Map<string, ShortcutItem[]>()
+    const allCats: string[] = []
+    for (const it of items) {
+      const id = it.trigger || it.keyword
+      const cat = catOverrides[id] || it.category || "Diğer"
+      it.category = cat
+      let arr = groups.get(cat)
+      if (!arr) { arr = []; groups.set(cat, arr); allCats.push(cat) }
+      arr.push(it)
+    }
+    const orderedCats = catOrder.filter(c => groups.has(c)).concat(allCats.filter(c => !catOrder.includes(c)))
+    catOrder = orderedCats
+    for (const catName of orderedCats) {
+      const rawGroup = groups.get(catName)!
+      const savedRows = rowOrder[catName] || []
+      rawGroup.sort((a, b) => {
+        const ia = savedRows.indexOf(a.trigger || a.keyword)
+        const ib = savedRows.indexOf(b.trigger || b.keyword)
+        if (ia >= 0 && ib >= 0) { return ia - ib }
+        if (ia >= 0) { return -1 }
+        if (ib >= 0) { return 1 }
+        return 0
+      })
+    }
+    return { orderedCats, groups }
+  }
+
+  const syncOrderToOptions = async (): Promise<void> => {
+    const items = collectItems()
+    const { orderedCats, groups } = buildOrderedGroups(items)
+    const curSe = getVal("searchEngines") || ""
+    const curKm = getVal("keyMappings") || ""
+    const nextSe = rebuildSearchEnginesByOrder(curSe, orderedCats, groups)
+    const nextKm = rebuildKeyMappingsByOrder(curKm, orderedCats, groups)
+    if (nextSe !== curSe) { await saveKey("searchEngines", nextSe) }
+    if (nextKm !== curKm) { await saveKey("keyMappings", nextKm) }
+  }
+
   const moveRowToCategory = (rowId: string, fromCat: string, toCat: string, beforeId?: string): void => {
     pushUndo(`Taşı (${rowId} → ${toCat})`)
     catOverrides[rowId] = toCat
@@ -800,7 +961,7 @@ const runMapPage = async (): Promise<void> => {
     rowOrder[toCat] = targetList
     saveJson(STORE_ROW_ORDER, rowOrder)
     render()
-    setStatus(`"${rowId}" → ${toCat} taşındı`)
+    void syncOrderToOptions().then(() => setStatus(`"${rowId}" → ${toCat} taşındı ve Options güncellendi`))
   }
 
   const render = (): void => {
@@ -810,32 +971,11 @@ const runMapPage = async (): Promise<void> => {
     const globalFocus = !!getVal("siteShortcutFocusHome")
     renderFavs(items)
 
-    const groups = new Map<string, ShortcutItem[]>()
-    const allCats: string[] = []
-    for (const it of items) {
-      const id = it.trigger || it.keyword
-      const cat = catOverrides[id] || it.category || "Diğer"
-      it.category = cat
-      let arr = groups.get(cat)
-      if (!arr) { arr = []; groups.set(cat, arr); allCats.push(cat) }
-      arr.push(it)
-    }
-
-    const orderedCats = catOrder.filter(c => groups.has(c)).concat(allCats.filter(c => !catOrder.includes(c)))
-    catOrder = orderedCats
+    const { orderedCats, groups } = buildOrderedGroups(items)
 
     grid.textContent = ""
     for (const catName of orderedCats) {
-      const rawGroup = groups.get(catName)!
-      const savedRows = rowOrder[catName] || []
-      const groupItems = rawGroup.slice().sort((a, b) => {
-        const ia = savedRows.indexOf(a.trigger || a.keyword)
-        const ib = savedRows.indexOf(b.trigger || b.keyword)
-        if (ia >= 0 && ib >= 0) { return ia - ib }
-        if (ia >= 0) { return -1 }
-        if (ib >= 0) { return 1 }
-        return 0
-      })
+      const groupItems = groups.get(catName)!
 
       const card = document.createElement("div")
       card.className = "card"
@@ -879,6 +1019,7 @@ const runMapPage = async (): Promise<void> => {
           catOrder.splice(to, 0, dragCardCat)
           saveJson(STORE_CAT_ORDER, catOrder)
           render()
+          void syncOrderToOptions()
         }
       }
 
@@ -981,6 +1122,7 @@ const runMapPage = async (): Promise<void> => {
             rowOrder[catName] = ids
             saveJson(STORE_ROW_ORDER, rowOrder)
             render()
+            void syncOrderToOptions()
           }
         }
         row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl} ${item.rawCommand}`.toLowerCase())
@@ -1252,6 +1394,7 @@ const runMapPage = async (): Promise<void> => {
         }
         await saveKey("siteShortcutRules", serializeRulesJson(r))
       }
+      await syncOrderToOptions()
       closeForm()
       render()
     })()
