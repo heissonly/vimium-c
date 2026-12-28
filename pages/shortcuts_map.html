@@ -124,6 +124,7 @@
     gap: 6px;
   }
   .btn:hover { background: var(--surface-2); }
+  .btn:disabled { opacity: 0.38; cursor: not-allowed; }
   .btn-primary {
     background: var(--accent);
     border-color: var(--accent);
@@ -561,6 +562,8 @@
       </div>
       <div class="header-actions">
         <span id="mapStatus" class="status-pill"></span>
+        <button id="mapUndoBtn" type="button" class="btn" disabled title="Geri Al (Ctrl+Z)">↶ Geri Al</button>
+        <button id="mapRedoBtn" type="button" class="btn" disabled title="İleri Al (Ctrl+Y)">↷ İleri Al</button>
         <button id="mapAddBtn" type="button" class="btn btn-primary">+ Yeni Site Ekle</button>
         <a href="options.html" class="btn">Vimium Options</a>
       </div>

@@ -399,6 +399,8 @@ const runMapPage = async (): Promise<void> => {
   const filterEl = $<HTMLInputElement>("#filter")
   const countEl = $<HTMLElement>("#mapCount")
   const statusEl = $<HTMLElement>("#mapStatus")
+  const undoBtn = $<HTMLButtonElement>("#mapUndoBtn")
+  const redoBtn = $<HTMLButtonElement>("#mapRedoBtn")
   const addBtn = $<HTMLButtonElement>("#mapAddBtn")
   const formEl = $<HTMLElement>("#mapForm")
   const formTitle = $<HTMLElement>("#mapFormTitle")
@@ -428,6 +430,84 @@ const runMapPage = async (): Promise<void> => {
   let editing: { trigger: string; keyword: string; kind: ShortcutKind } | null = null
   let kwTouched = false
   let statusTimer = 0
+
+  interface MapSnapshot {
+    label: string
+    searchEngines: string
+    keyMappings: string
+    siteShortcutRules: string
+    favs: string[]
+    catOrder: string[]
+    rowOrder: Dict<string[]>
+  }
+  const STORE_HIST = "vcMapHistory_v1"
+  let undoStack: MapSnapshot[] = []
+  let redoStack: MapSnapshot[] = []
+
+  const syncUndoButtons = (): void => {
+    undoBtn.disabled = undoStack.length === 0
+    redoBtn.disabled = redoStack.length === 0
+    const lastU = undoStack[undoStack.length - 1]
+    const lastR = redoStack[redoStack.length - 1]
+    undoBtn.title = lastU ? `Geri Al: ${lastU.label} (Ctrl+Z)` : "Geri Al (Ctrl+Z)"
+    redoBtn.title = lastR ? `İleri Al: ${lastR.label} (Ctrl+Y)` : "İleri Al (Ctrl+Y)"
+    try {
+      sessionStorage.setItem(STORE_HIST, JSON.stringify({ u: undoStack.slice(-30), r: redoStack.slice(-30) }))
+    } catch { /* ignore */ }
+  }
+
+  const takeSnapshot = (label: string): MapSnapshot => ({
+    label,
+    searchEngines: getVal("searchEngines") || "",
+    keyMappings: getVal("keyMappings") || "",
+    siteShortcutRules: getVal("siteShortcutRules") || "",
+    favs: favs.slice(),
+    catOrder: catOrder.slice(),
+    rowOrder: JSON.parse(JSON.stringify(rowOrder)) as Dict<string[]>
+  })
+
+  const pushUndo = (label: string): void => {
+    undoStack.push(takeSnapshot(label))
+    if (undoStack.length > 40) { undoStack.shift() }
+    redoStack = []
+    syncUndoButtons()
+  }
+
+  const applySnapshot = async (snap: MapSnapshot, statusMsg: string): Promise<void> => {
+    if ((getVal("searchEngines") || "") !== snap.searchEngines) {
+      await saveKey("searchEngines", snap.searchEngines)
+    }
+    if ((getVal("keyMappings") || "") !== snap.keyMappings) {
+      await saveKey("keyMappings", snap.keyMappings)
+    }
+    if ((getVal("siteShortcutRules") || "") !== snap.siteShortcutRules) {
+      await saveKey("siteShortcutRules", snap.siteShortcutRules)
+    }
+    favs = snap.favs.slice()
+    saveFavs(favs)
+    catOrder = snap.catOrder.slice()
+    saveJson(STORE_CAT_ORDER, catOrder)
+    rowOrder = JSON.parse(JSON.stringify(snap.rowOrder)) as Dict<string[]>
+    saveJson(STORE_ROW_ORDER, rowOrder)
+    render()
+    setStatus(statusMsg)
+  }
+
+  const doUndo = async (): Promise<void> => {
+    const snap = undoStack.pop()
+    if (!snap) { return }
+    redoStack.push(takeSnapshot(snap.label))
+    syncUndoButtons()
+    await applySnapshot(snap, `Geri alındı: ${snap.label}`)
+  }
+
+  const doRedo = async (): Promise<void> => {
+    const snap = redoStack.pop()
+    if (!snap) { return }
+    undoStack.push(takeSnapshot(snap.label))
+    syncUndoButtons()
+    await applySnapshot(snap, `İleri alındı: ${snap.label}`)
+  }
 
   const setStatus = (msg: string, isErr?: boolean): void => {
     statusEl.textContent = msg
@@ -531,6 +611,7 @@ const runMapPage = async (): Promise<void> => {
   }
 
   const updateRule = (keyword: string, patch: Partial<SiteShortcutRule>): void => {
+    pushUndo(`Kural (${keyword})`)
     const rules = parseRulesJson(getVal("siteShortcutRules") || "")
     const prev = rules[keyword] || {}
     const next: SiteShortcutRule = {
@@ -654,6 +735,7 @@ const runMapPage = async (): Promise<void> => {
       xBtn.title = "Favorilerden çıkar"
       xBtn.onclick = (ev): void => {
         ev.stopPropagation()
+        pushUndo(`Favori çıkar (${id})`)
         favs = favs.filter(f => f !== id)
         saveFavs(favs)
         render()
@@ -750,6 +832,7 @@ const runMapPage = async (): Promise<void> => {
         card.classList.remove("drag-over")
         const from = catOrder.indexOf(dragCardCat), to = catOrder.indexOf(catName)
         if (from >= 0 && to >= 0) {
+          pushUndo(`Kart taşı (${dragCardCat})`)
           catOrder.splice(from, 1)
           catOrder.splice(to, 0, dragCardCat)
           saveJson(STORE_CAT_ORDER, catOrder)
@@ -810,6 +893,7 @@ const runMapPage = async (): Promise<void> => {
           const ids = groupItems.map(it => it.trigger || it.keyword)
           const from = ids.indexOf(dragRowInfo.id), to = ids.indexOf(id)
           if (from >= 0 && to >= 0) {
+            pushUndo(`Sıra değiştir (${dragRowInfo.id})`)
             ids.splice(from, 1)
             ids.splice(to, 0, dragRowInfo.id)
             rowOrder[catName] = ids
@@ -827,6 +911,7 @@ const runMapPage = async (): Promise<void> => {
         starBtn.textContent = isFav ? "★" : "☆"
         starBtn.title = "Favorilere ekle/çıkar"
         starBtn.onclick = (): void => {
+          pushUndo(`Favori (${id})`)
           favs = favs.includes(id) ? favs.filter(f => f !== id) : favs.concat([id])
           saveFavs(favs)
           render()
@@ -880,6 +965,7 @@ const runMapPage = async (): Promise<void> => {
           }
 
           const saveDirFlags = (rVal: boolean, rlVal: boolean, exVal: boolean): void => {
+            pushUndo(`Kural (${item.trigger})`)
             const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", item.trigger, item.trigger
                 , item.blankUrl, item.label, rVal, rlVal, exVal)
             void saveKey("keyMappings", newKm)
@@ -937,6 +1023,7 @@ const runMapPage = async (): Promise<void> => {
         delBtn.title = "Sil"
         delBtn.onclick = (): void => {
           void (async (): Promise<void> => {
+            pushUndo(`Sil (${item.trigger || item.keyword})`)
             if (item.hasEngine) {
               await saveKey("searchEngines", removeEngineFromText(getVal("searchEngines") || "", item.keyword))
             }
@@ -947,6 +1034,7 @@ const runMapPage = async (): Promise<void> => {
             delete r[item.keyword]
             await saveKey("siteShortcutRules", serializeRulesJson(r))
             render()
+            setStatus(`"${item.trigger || item.keyword}" silindi (Ctrl+Z ile geri al)`)
           })()
         }
         actions.appendChild(delBtn)
@@ -1041,6 +1129,7 @@ const runMapPage = async (): Promise<void> => {
       return
     }
     void (async (): Promise<void> => {
+      pushUndo(editing ? `Düzenle (${trigger || keyword})` : `Ekle (${trigger || keyword})`)
       const oldKw = editing ? editing.keyword : keyword
       const oldTrig = editing ? editing.trigger : trigger
       if (isDirect) {
@@ -1070,6 +1159,31 @@ const runMapPage = async (): Promise<void> => {
       render()
     })()
   }
+
+  try {
+    const saved = sessionStorage.getItem(STORE_HIST)
+    if (saved) {
+      const parsed = JSON.parse(saved) as { u?: MapSnapshot[]; r?: MapSnapshot[] }
+      if (Array.isArray(parsed.u)) { undoStack = parsed.u }
+      if (Array.isArray(parsed.r)) { redoStack = parsed.r }
+    }
+  } catch { /* ignore */ }
+  syncUndoButtons()
+
+  undoBtn.onclick = (): void => { void doUndo() }
+  redoBtn.onclick = (): void => { void doRedo() }
+  window.addEventListener("keydown", (ev): void => {
+    const tag = (ev.target as HTMLElement | null)?.tagName
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { return }
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+      const k = (ev.key || "").toLowerCase()
+      if (k === "z" && !ev.shiftKey) {
+        ev.preventDefault(); void doUndo()
+      } else if (k === "y" || (k === "z" && ev.shiftKey)) {
+        ev.preventDefault(); void doRedo()
+      }
+    }
+  })
 
   filterEl.oninput = applyFilter
   window.addEventListener("hashchange", applyIncoming)
