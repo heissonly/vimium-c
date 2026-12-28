@@ -944,6 +944,31 @@ const runMapPage = async (): Promise<void> => {
     if (nextKm !== curKm) { await saveKey("keyMappings", nextKm) }
   }
 
+  const renameCategory = (oldName: string, rawNewName: string, groupItems: ShortcutItem[]): void => {
+    const newName = rawNewName.trim()
+    if (!newName || newName === oldName) { render(); return }
+    pushUndo(`Kategori adı (${oldName} → ${newName})`)
+    for (const it of groupItems) {
+      catOverrides[it.trigger || it.keyword] = newName
+    }
+    saveJson(STORE_CAT_OVERRIDES, catOverrides)
+    const idx = catOrder.indexOf(oldName)
+    if (catOrder.includes(newName)) {
+      if (idx >= 0) { catOrder.splice(idx, 1) }
+      const existing = rowOrder[newName] || []
+      const moved = (rowOrder[oldName] || groupItems.map(it => it.trigger || it.keyword)).filter(x => !existing.includes(x))
+      rowOrder[newName] = existing.concat(moved)
+    } else {
+      if (idx >= 0) { catOrder[idx] = newName } else { catOrder.push(newName) }
+      rowOrder[newName] = rowOrder[oldName] || groupItems.map(it => it.trigger || it.keyword)
+    }
+    delete rowOrder[oldName]
+    saveJson(STORE_CAT_ORDER, catOrder)
+    saveJson(STORE_ROW_ORDER, rowOrder)
+    render()
+    void syncOrderToOptions().then(() => setStatus(`Kategori "${newName}" olarak güncellendi`))
+  }
+
   const moveRowToCategory = (rowId: string, fromCat: string, toCat: string, beforeId?: string): void => {
     pushUndo(`Taşı (${rowId} → ${toCat})`)
     catOverrides[rowId] = toCat
@@ -1036,6 +1061,28 @@ const runMapPage = async (): Promise<void> => {
       const titleSpan = document.createElement("span")
       titleSpan.className = "card-title"
       titleSpan.textContent = catName
+      titleSpan.title = "Çift tıkla veya ✎ ile kategori adını değiştir"
+      const startRename = (): void => {
+        const inp = document.createElement("input")
+        inp.type = "text"
+        inp.className = "card-title-input"
+        inp.value = catName
+        let done = false
+        const finish = (commit: boolean): void => {
+          if (done) { return }
+          done = true
+          if (commit) { renameCategory(catName, inp.value, groupItems) } else { render() }
+        }
+        inp.addEventListener("keydown", (ev): void => {
+          if (ev.key === "Enter") { ev.preventDefault(); finish(true) }
+          else if (ev.key === "Escape") { ev.preventDefault(); finish(false) }
+        })
+        inp.onblur = (): void => { finish(true) }
+        titleWrap.replaceChild(inp, titleSpan)
+        inp.focus()
+        inp.select()
+      }
+      titleSpan.ondblclick = startRename
       titleWrap.append!(grip, titleSpan)
 
       const headRight = document.createElement("span")
@@ -1043,6 +1090,12 @@ const runMapPage = async (): Promise<void> => {
       const cntSpan = document.createElement("span")
       cntSpan.className = "card-count"
       cntSpan.textContent = "" + groupItems.length
+      const renameCatBtn = document.createElement("button")
+      renameCatBtn.type = "button"
+      renameCatBtn.className = "icon-btn"
+      renameCatBtn.textContent = "✎"
+      renameCatBtn.title = "Kategori adını değiştir"
+      renameCatBtn.onclick = startRename
       const delCatBtn = document.createElement("button")
       delCatBtn.type = "button"
       delCatBtn.className = "icon-btn del"
@@ -1068,7 +1121,7 @@ const runMapPage = async (): Promise<void> => {
           setStatus(`"${catName}" kategorisi silindi (Ctrl+Z ile geri al)`)
         })()
       }
-      headRight.append!(cntSpan, delCatBtn)
+      headRight.append!(cntSpan, renameCatBtn, delCatBtn)
       head.append!(titleWrap, headRight)
       card.appendChild(head)
 
