@@ -403,7 +403,7 @@ OnChrome && set_getFindCSS_cr_(((sender: Frames.Sender): FindCSS => {
 }) satisfies typeof getFindCSS_cr_)
 
 void ready_.then((): void => {
-  StyleCacheId_ = CONST_.VerCode_ + ","
+  StyleCacheId_ = CONST_.VerCode_ + "-wk2,"
       + (OnChrome ? CurCVer_ : OnFirefox ? CurFFVer_ : 0)
       + (Build.MV3 || !OnEdge && (!OnChrome || Build.MinCVer >= BrowserVer.MinShadowDOMV0)
             && (!OnFirefox || Build.MinFFVer >= FirefoxBrowserVer.MinEnsuredShadowDOMV1)
