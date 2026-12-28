@@ -1632,14 +1632,25 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       VUtils_.Stop_(event, true)
       const reuseTab = !event.shiftKey && !selectedQueryReady
       const newSel = selectedQueryReady ? undefined : -1
-      window.onkeyup = (upEvent: KeyboardEvent): void => {
-        if (upEvent.key !== " " && upEvent.keyCode !== kKeyCode.space) { return }
-        window.onkeyup = null as never
-        VUtils_.Stop_(upEvent as KeyboardEventToPrevent, true)
+      if (!reuseTab) {
+        a.spaceReuseTab_ = false
+        a.onEnter_(true, newSel)
+        return
+      }
+      let done = false
+      const finish = (upEvent?: KeyboardEvent): void => {
+        if (done) { return }
+        if (upEvent && upEvent.key !== " " && upEvent.keyCode !== kKeyCode.space) { return }
+        done = true
+        removeEventListener("keyup", finish, true)
+        clearTimeout(fallbackTimer)
+        if (upEvent) { VUtils_.Stop_(upEvent as KeyboardEventToPrevent, true) }
         if (!a.isActive_) { return }
-        a.spaceReuseTab_ = reuseTab
+        a.spaceReuseTab_ = true
         a.onEnter_(true, newSel)
       }
+      addEventListener("keyup", finish, true)
+      const fallbackTimer = setTimeout((): void => { finish() }, 220)
       return
     }
     Vomnibar_.cancelAutoSubmit_()
