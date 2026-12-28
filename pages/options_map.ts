@@ -36,6 +36,7 @@ interface ShortcutItem {
 const STORE_FAVS = "vcMapFavs_v1"
 const STORE_CAT_ORDER = "vcMapCatOrder_v1"
 const STORE_ROW_ORDER = "vcMapRowOrder_v1"
+const STORE_CAT_OVERRIDES = "vcMapCatOverrides_v1"
 const DEFAULT_FAVS = ["gg", "ww", "yy", "tr", "aa", "map", "rt", "rh"]
 
 const loadJson = <T> (key: string, fallback: T): T => {
@@ -439,6 +440,7 @@ const runMapPage = async (): Promise<void> => {
     favs: string[]
     catOrder: string[]
     rowOrder: Dict<string[]>
+    catOverrides?: Dict<string>
   }
   const STORE_HIST = "vcMapHistory_v1"
   let undoStack: MapSnapshot[] = []
@@ -463,7 +465,8 @@ const runMapPage = async (): Promise<void> => {
     siteShortcutRules: getVal("siteShortcutRules") || "",
     favs: favs.slice(),
     catOrder: catOrder.slice(),
-    rowOrder: JSON.parse(JSON.stringify(rowOrder)) as Dict<string[]>
+    rowOrder: JSON.parse(JSON.stringify(rowOrder)) as Dict<string[]>,
+    catOverrides: JSON.parse(JSON.stringify(catOverrides)) as Dict<string>
   })
 
   const pushUndo = (label: string): void => {
@@ -489,6 +492,10 @@ const runMapPage = async (): Promise<void> => {
     saveJson(STORE_CAT_ORDER, catOrder)
     rowOrder = JSON.parse(JSON.stringify(snap.rowOrder)) as Dict<string[]>
     saveJson(STORE_ROW_ORDER, rowOrder)
+    if (snap.catOverrides) {
+      catOverrides = JSON.parse(JSON.stringify(snap.catOverrides)) as Dict<string>
+      saveJson(STORE_CAT_OVERRIDES, catOverrides)
+    }
     render()
     setStatus(statusMsg)
   }
@@ -772,8 +779,29 @@ const runMapPage = async (): Promise<void> => {
 
   let catOrder = loadJson<string[]>(STORE_CAT_ORDER, [])
   let rowOrder = loadJson<Dict<string[]>>(STORE_ROW_ORDER, Object.create(null))
+  let catOverrides = loadJson<Dict<string>>(STORE_CAT_OVERRIDES, Object.create(null))
   let dragCardCat = ""
   let dragRowInfo: { cat: string; id: string } | null = null
+
+  const moveRowToCategory = (rowId: string, fromCat: string, toCat: string, beforeId?: string): void => {
+    pushUndo(`Taşı (${rowId} → ${toCat})`)
+    catOverrides[rowId] = toCat
+    saveJson(STORE_CAT_OVERRIDES, catOverrides)
+    if (rowOrder[fromCat]) {
+      rowOrder[fromCat] = rowOrder[fromCat]!.filter(x => x !== rowId)
+    }
+    const targetList = (rowOrder[toCat] || []).filter(x => x !== rowId)
+    if (beforeId) {
+      const idx = targetList.indexOf(beforeId)
+      if (idx >= 0) { targetList.splice(idx, 0, rowId) } else { targetList.push(rowId) }
+    } else {
+      targetList.push(rowId)
+    }
+    rowOrder[toCat] = targetList
+    saveJson(STORE_ROW_ORDER, rowOrder)
+    render()
+    setStatus(`"${rowId}" → ${toCat} taşındı`)
+  }
 
   const render = (): void => {
     const items = collectItems()
@@ -785,7 +813,9 @@ const runMapPage = async (): Promise<void> => {
     const groups = new Map<string, ShortcutItem[]>()
     const allCats: string[] = []
     for (const it of items) {
-      const cat = it.category || "Diğer"
+      const id = it.trigger || it.keyword
+      const cat = catOverrides[id] || it.category || "Diğer"
+      it.category = cat
       let arr = groups.get(cat)
       if (!arr) { arr = []; groups.set(cat, arr); allCats.push(cat) }
       arr.push(it)
@@ -809,7 +839,7 @@ const runMapPage = async (): Promise<void> => {
 
       const card = document.createElement("div")
       card.className = "card"
-      card.draggable = true
+      card.draggable = false
       card.ondragstart = (ev): void => {
         if (dragRowInfo) { return }
         dragCardCat = catName
@@ -818,18 +848,30 @@ const runMapPage = async (): Promise<void> => {
       }
       card.ondragend = (): void => {
         dragCardCat = ""
+        card.draggable = false
         card.classList.remove("dragging")
       }
       card.ondragover = (ev): void => {
+        if (dragRowInfo && dragRowInfo.cat !== catName) {
+          ev.preventDefault()
+          card.classList.add("drag-over")
+          return
+        }
         if (!dragCardCat || dragCardCat === catName || dragRowInfo) { return }
         ev.preventDefault()
         card.classList.add("drag-over")
       }
       card.ondragleave = (): void => { card.classList.remove("drag-over") }
       card.ondrop = (ev): void => {
+        card.classList.remove("drag-over")
+        if (dragRowInfo && dragRowInfo.cat !== catName) {
+          ev.preventDefault()
+          moveRowToCategory(dragRowInfo.id, dragRowInfo.cat, catName)
+          dragRowInfo = null
+          return
+        }
         if (!dragCardCat || dragCardCat === catName || dragRowInfo) { return }
         ev.preventDefault()
-        card.classList.remove("drag-over")
         const from = catOrder.indexOf(dragCardCat), to = catOrder.indexOf(catName)
         if (from >= 0 && to >= 0) {
           pushUndo(`Kart taşı (${dragCardCat})`)
@@ -842,19 +884,51 @@ const runMapPage = async (): Promise<void> => {
 
       const head = document.createElement("div")
       head.className = "card-head"
-      head.title = "Kartı sürükleyip yerini değiştir"
       const titleWrap = document.createElement("span")
       titleWrap.className = "card-title-wrap"
       const grip = document.createElement("span")
       grip.className = "drag-grip"
       grip.textContent = "⋮⋮"
+      grip.title = "Kartı sürükleyip yerini değiştir"
+      grip.onmousedown = (): void => { card.draggable = true }
+      grip.onmouseup = (): void => { card.draggable = false }
       const titleSpan = document.createElement("span")
+      titleSpan.className = "card-title"
       titleSpan.textContent = catName
       titleWrap.append!(grip, titleSpan)
+
+      const headRight = document.createElement("span")
+      headRight.className = "card-head-right"
       const cntSpan = document.createElement("span")
       cntSpan.className = "card-count"
       cntSpan.textContent = "" + groupItems.length
-      head.append!(titleWrap, cntSpan)
+      const delCatBtn = document.createElement("button")
+      delCatBtn.type = "button"
+      delCatBtn.className = "icon-btn del"
+      delCatBtn.textContent = "×"
+      delCatBtn.title = `"${catName}" kategorisini ve içindeki ${groupItems.length} kısayolu sil`
+      delCatBtn.onclick = (): void => {
+        void (async (): Promise<void> => {
+          pushUndo(`Kategori sil (${catName})`)
+          let se = getVal("searchEngines") || ""
+          let km = getVal("keyMappings") || ""
+          const r = parseRulesJson(getVal("siteShortcutRules") || "")
+          for (const it of groupItems) {
+            if (it.hasEngine) { se = removeEngineFromText(se, it.keyword) }
+            if (it.hasMapping) { km = removeKeyMappingFromText(km, it.trigger) }
+            delete r[it.keyword]
+            delete catOverrides[it.trigger || it.keyword]
+          }
+          saveJson(STORE_CAT_OVERRIDES, catOverrides)
+          await saveKey("searchEngines", se)
+          await saveKey("keyMappings", km)
+          await saveKey("siteShortcutRules", serializeRulesJson(r))
+          render()
+          setStatus(`"${catName}" kategorisi silindi (Ctrl+Z ile geri al)`)
+        })()
+      }
+      headRight.append!(cntSpan, delCatBtn)
+      head.append!(titleWrap, headRight)
       card.appendChild(head)
 
       for (const item of groupItems) {
@@ -866,7 +940,7 @@ const runMapPage = async (): Promise<void> => {
 
         const row = document.createElement("div")
         row.className = "row"
-        row.draggable = true
+        row.draggable = false
         row.ondragstart = (ev): void => {
           ev.stopPropagation()
           dragRowInfo = { cat: catName, id }
@@ -876,20 +950,28 @@ const runMapPage = async (): Promise<void> => {
         row.ondragend = (ev): void => {
           ev.stopPropagation()
           dragRowInfo = null
+          row.draggable = false
           row.classList.remove("dragging")
         }
         row.ondragover = (ev): void => {
-          if (!dragRowInfo || dragRowInfo.cat !== catName || dragRowInfo.id === id) { return }
+          if (!dragRowInfo || (dragRowInfo.cat === catName && dragRowInfo.id === id)) { return }
           ev.preventDefault()
           ev.stopPropagation()
           row.classList.add("drag-over")
         }
         row.ondragleave = (): void => { row.classList.remove("drag-over") }
         row.ondrop = (ev): void => {
-          if (!dragRowInfo || dragRowInfo.cat !== catName || dragRowInfo.id === id) { return }
+          if (!dragRowInfo || (dragRowInfo.cat === catName && dragRowInfo.id === id)) { return }
           ev.preventDefault()
           ev.stopPropagation()
           row.classList.remove("drag-over")
+          if (dragRowInfo.cat !== catName) {
+            const ids = groupItems.map(it => it.trigger || it.keyword)
+            rowOrder[catName] = ids
+            moveRowToCategory(dragRowInfo.id, dragRowInfo.cat, catName, id)
+            dragRowInfo = null
+            return
+          }
           const ids = groupItems.map(it => it.trigger || it.keyword)
           const from = ids.indexOf(dragRowInfo.id), to = ids.indexOf(id)
           if (from >= 0 && to >= 0) {
@@ -902,6 +984,13 @@ const runMapPage = async (): Promise<void> => {
           }
         }
         row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl} ${item.rawCommand}`.toLowerCase())
+
+        const rowGrip = document.createElement("span")
+        rowGrip.className = "row-grip"
+        rowGrip.textContent = "⋮⋮"
+        rowGrip.title = "Sürükleyerek sırayı veya kategoriyi değiştir"
+        rowGrip.onmousedown = (): void => { row.draggable = true }
+        rowGrip.onmouseup = (): void => { row.draggable = false }
 
         const starBtn = document.createElement("button")
         starBtn.type = "button"
@@ -1039,7 +1128,7 @@ const runMapPage = async (): Promise<void> => {
         }
         actions.appendChild(delBtn)
 
-        row.append!(starBtn, codeEl, infoEl, toggles, actions)
+        row.append!(rowGrip, starBtn, codeEl, infoEl, toggles, actions)
         card.appendChild(row)
       }
       grid.appendChild(card)
@@ -1136,9 +1225,17 @@ const runMapPage = async (): Promise<void> => {
         const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", oldTrig, trigger, blankUrl, label
             , mfReuse.checked, mfReuse.checked && mfReload.checked, mfReuse.checked && mfExact.checked)
         await saveKey("keyMappings", newKm)
+        if (category) {
+          catOverrides[trigger] = category
+          saveJson(STORE_CAT_OVERRIDES, catOverrides)
+        }
       } else {
         const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
         await saveKey("searchEngines", newSe)
+        if (category) {
+          catOverrides[trigger || keyword] = category
+          saveJson(STORE_CAT_OVERRIDES, catOverrides)
+        }
         if (trigger) {
           const newKm = upsertKeyMappingInText(getVal("keyMappings") || "", oldTrig, trigger, keyword, label)
           await saveKey("keyMappings", newKm)
