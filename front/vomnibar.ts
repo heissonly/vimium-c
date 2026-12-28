@@ -1624,15 +1624,18 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     const selectedQuery = a.options_.selectedQueryOnSpace
     const selectedQueryReady = !!selectedQuery && a.input_.value === a.options_.keyword + " " + selectedQuery + " "
         && a.input_.selectionStart === a.input_.value.length && a.input_.selectionEnd === a.input_.value.length
+    const emptyHomeReady = !!(a.options_.autoHomeOnSpace && a.options_.autoHomeUrl
+        && a.input_.value.trim() === a.options_.keyword)
+    const emptyListReady = !a.input_.value && (a.selection_ >= 0 || a.completions_.length > 0 || a.timer_ !== 0)
     if (event.type === "keydown" && event.key === " " && !event.ctrlKey && !event.altKey && !event.metaKey
         && !event.repeat && !a.isInputComposing_ && document.activeElement === a.input_
-        && (selectedQueryReady || a.options_.autoHomeOnSpace && a.options_.autoHomeUrl
-            && a.input_.value.trim() === a.options_.keyword)) {
+        && (selectedQueryReady || emptyHomeReady || emptyListReady)) {
       a.cancelAutoSubmit_()
       VUtils_.Stop_(event, true)
-      const reuseTab = !event.shiftKey && !selectedQueryReady
-      const newSel = selectedQueryReady ? undefined : -1
-      if (!reuseTab) {
+      const reuseTab = !event.shiftKey && emptyHomeReady
+      const newSel = emptyHomeReady ? -1
+          : emptyListReady && a.selection_ < 0 && a.completions_.length > 0 ? 0 : undefined
+      if (!reuseTab && !emptyListReady) {
         a.spaceReuseTab_ = false
         a.onEnter_(true, newSel)
         return
@@ -1646,7 +1649,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
         clearTimeout(fallbackTimer)
         if (upEvent) { VUtils_.Stop_(upEvent as KeyboardEventToPrevent, true) }
         if (!a.isActive_) { return }
-        a.spaceReuseTab_ = true
+        a.spaceReuseTab_ = reuseTab
         a.onEnter_(true, newSel)
       }
       addEventListener("keyup", finish, true)
