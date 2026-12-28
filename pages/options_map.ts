@@ -33,7 +33,20 @@ interface ShortcutItem {
 }
 
 const STORE_FAVS = "vcMapFavs_v1"
+const STORE_CAT_ORDER = "vcMapCatOrder_v1"
+const STORE_ROW_ORDER = "vcMapRowOrder_v1"
 const DEFAULT_FAVS = ["gg", "ww", "yy", "tr", "aa", "map", "rt", "rh"]
+
+const loadJson = <T> (key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key)
+    if (raw) { return JSON.parse(raw) as T }
+  } catch { /* ignore */ }
+  return fallback
+}
+const saveJson = (key: string, val: unknown): void => {
+  try { localStorage.setItem(key, JSON.stringify(val)) } catch { /* ignore */ }
+}
 
 const parseRulesJson = (raw: string): Dict<SiteShortcutRule> => {
   const out: Dict<SiteShortcutRule> = Object.create(null)
@@ -579,6 +592,7 @@ const runMapPage = async (): Promise<void> => {
     mfError.textContent = ""
   }
 
+  let dragFavId = ""
   const renderFavs = (items: ShortcutItem[]): void => {
     favBar.textContent = ""
     const byId: Dict<ShortcutItem> = Object.create(null)
@@ -591,6 +605,34 @@ const runMapPage = async (): Promise<void> => {
       if (!it) { continue }
       const chip = document.createElement("div")
       chip.className = "fav-chip"
+      chip.draggable = true
+      chip.ondragstart = (ev): void => {
+        dragFavId = id
+        chip.classList.add("dragging")
+        ev.dataTransfer && (ev.dataTransfer.effectAllowed = "move")
+      }
+      chip.ondragend = (): void => {
+        dragFavId = ""
+        chip.classList.remove("dragging")
+      }
+      chip.ondragover = (ev): void => {
+        if (!dragFavId || dragFavId === id) { return }
+        ev.preventDefault()
+        chip.classList.add("drag-over")
+      }
+      chip.ondragleave = (): void => { chip.classList.remove("drag-over") }
+      chip.ondrop = (ev): void => {
+        ev.preventDefault()
+        chip.classList.remove("drag-over")
+        if (!dragFavId || dragFavId === id) { return }
+        const from = favs.indexOf(dragFavId), to = favs.indexOf(id)
+        if (from >= 0 && to >= 0) {
+          favs.splice(from, 1)
+          favs.splice(to, 0, dragFavId)
+          saveFavs(favs)
+          renderFavs(items)
+        }
+      }
       const codeSpan = document.createElement("span")
       codeSpan.className = "code"
       codeSpan.textContent = it.trigger || it.keyword
@@ -637,6 +679,11 @@ const runMapPage = async (): Promise<void> => {
     countEl.textContent = (q ? `${visible} / ${totalItems}` : `${totalItems}`) + " shortcuts"
   }
 
+  let catOrder = loadJson<string[]>(STORE_CAT_ORDER, [])
+  let rowOrder = loadJson<Dict<string[]>>(STORE_ROW_ORDER, Object.create(null))
+  let dragCardCat = ""
+  let dragRowInfo: { cat: string; id: string } | null = null
+
   const render = (): void => {
     const items = collectItems()
     totalItems = items.length
@@ -645,25 +692,77 @@ const runMapPage = async (): Promise<void> => {
     renderFavs(items)
 
     const groups = new Map<string, ShortcutItem[]>()
+    const allCats: string[] = []
     for (const it of items) {
       const cat = it.category || "Diğer"
       let arr = groups.get(cat)
-      if (!arr) { arr = []; groups.set(cat, arr) }
+      if (!arr) { arr = []; groups.set(cat, arr); allCats.push(cat) }
       arr.push(it)
     }
 
+    const orderedCats = catOrder.filter(c => groups.has(c)).concat(allCats.filter(c => !catOrder.includes(c)))
+    catOrder = orderedCats
+
     grid.textContent = ""
-    groups.forEach((groupItems, catName) => {
+    for (const catName of orderedCats) {
+      const rawGroup = groups.get(catName)!
+      const savedRows = rowOrder[catName] || []
+      const groupItems = rawGroup.slice().sort((a, b) => {
+        const ia = savedRows.indexOf(a.trigger || a.keyword)
+        const ib = savedRows.indexOf(b.trigger || b.keyword)
+        if (ia >= 0 && ib >= 0) { return ia - ib }
+        if (ia >= 0) { return -1 }
+        if (ib >= 0) { return 1 }
+        return 0
+      })
+
       const card = document.createElement("div")
       card.className = "card"
+      card.draggable = true
+      card.ondragstart = (ev): void => {
+        if (dragRowInfo) { return }
+        dragCardCat = catName
+        card.classList.add("dragging")
+        ev.dataTransfer && (ev.dataTransfer.effectAllowed = "move")
+      }
+      card.ondragend = (): void => {
+        dragCardCat = ""
+        card.classList.remove("dragging")
+      }
+      card.ondragover = (ev): void => {
+        if (!dragCardCat || dragCardCat === catName || dragRowInfo) { return }
+        ev.preventDefault()
+        card.classList.add("drag-over")
+      }
+      card.ondragleave = (): void => { card.classList.remove("drag-over") }
+      card.ondrop = (ev): void => {
+        if (!dragCardCat || dragCardCat === catName || dragRowInfo) { return }
+        ev.preventDefault()
+        card.classList.remove("drag-over")
+        const from = catOrder.indexOf(dragCardCat), to = catOrder.indexOf(catName)
+        if (from >= 0 && to >= 0) {
+          catOrder.splice(from, 1)
+          catOrder.splice(to, 0, dragCardCat)
+          saveJson(STORE_CAT_ORDER, catOrder)
+          render()
+        }
+      }
+
       const head = document.createElement("div")
       head.className = "card-head"
+      head.title = "Kartı sürükleyip yerini değiştir"
+      const titleWrap = document.createElement("span")
+      titleWrap.className = "card-title-wrap"
+      const grip = document.createElement("span")
+      grip.className = "drag-grip"
+      grip.textContent = "⋮⋮"
       const titleSpan = document.createElement("span")
       titleSpan.textContent = catName
+      titleWrap.append!(grip, titleSpan)
       const cntSpan = document.createElement("span")
       cntSpan.className = "card-count"
       cntSpan.textContent = "" + groupItems.length
-      head.append!(titleSpan, cntSpan)
+      head.append!(titleWrap, cntSpan)
       card.appendChild(head)
 
       for (const item of groupItems) {
@@ -675,6 +774,40 @@ const runMapPage = async (): Promise<void> => {
 
         const row = document.createElement("div")
         row.className = "row"
+        row.draggable = true
+        row.ondragstart = (ev): void => {
+          ev.stopPropagation()
+          dragRowInfo = { cat: catName, id }
+          row.classList.add("dragging")
+          ev.dataTransfer && (ev.dataTransfer.effectAllowed = "move")
+        }
+        row.ondragend = (ev): void => {
+          ev.stopPropagation()
+          dragRowInfo = null
+          row.classList.remove("dragging")
+        }
+        row.ondragover = (ev): void => {
+          if (!dragRowInfo || dragRowInfo.cat !== catName || dragRowInfo.id === id) { return }
+          ev.preventDefault()
+          ev.stopPropagation()
+          row.classList.add("drag-over")
+        }
+        row.ondragleave = (): void => { row.classList.remove("drag-over") }
+        row.ondrop = (ev): void => {
+          if (!dragRowInfo || dragRowInfo.cat !== catName || dragRowInfo.id === id) { return }
+          ev.preventDefault()
+          ev.stopPropagation()
+          row.classList.remove("drag-over")
+          const ids = groupItems.map(it => it.trigger || it.keyword)
+          const from = ids.indexOf(dragRowInfo.id), to = ids.indexOf(id)
+          if (from >= 0 && to >= 0) {
+            ids.splice(from, 1)
+            ids.splice(to, 0, dragRowInfo.id)
+            rowOrder[catName] = ids
+            saveJson(STORE_ROW_ORDER, rowOrder)
+            render()
+          }
+        }
         row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl} ${item.rawCommand}`.toLowerCase())
 
         const starBtn = document.createElement("button")
@@ -806,7 +939,7 @@ const runMapPage = async (): Promise<void> => {
         card.appendChild(row)
       }
       grid.appendChild(card)
-    })
+    }
     applyFilter()
   }
 

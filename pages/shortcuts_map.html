@@ -293,9 +293,11 @@
     background: var(--surface);
     border: 1px solid var(--rule);
     font-size: 0.8rem;
-    cursor: pointer;
+    cursor: grab;
   }
   .fav-chip:hover { background: var(--surface-2); }
+  .fav-chip.dragging { opacity: 0.4; }
+  .fav-chip.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3); }
   .fav-chip .code {
     font-family: var(--mono);
     font-weight: 600;
@@ -331,8 +333,14 @@
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+    transition: border-color 0.15s, opacity 0.15s, box-shadow 0.15s;
   }
   .card[data-empty="true"] { display: none; }
+  .card.dragging { opacity: 0.42; }
+  .card.drag-over {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+  }
   .card-head {
     padding: 9px 13px;
     font-size: 0.72rem;
@@ -345,6 +353,27 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    cursor: grab;
+    user-select: none;
+  }
+  .card-head:active { cursor: grabbing; }
+  .card-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .drag-grip {
+    color: var(--faint);
+    font-size: 0.85rem;
+    letter-spacing: -1px;
+    cursor: grab;
+    user-select: none;
+    line-height: 1;
+  }
+  .row.dragging { opacity: 0.4; }
+  .row.drag-over {
+    box-shadow: inset 0 2px 0 0 var(--accent);
+    background: rgba(59, 130, 246, 0.08);
   }
   .card-count {
     font-family: var(--mono);
