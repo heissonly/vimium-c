@@ -230,7 +230,7 @@
     font-size: 0.78rem;
     color: var(--muted);
   }
-  .form-grid input {
+  .form-grid input, .form-grid select {
     height: 32px;
     padding: 0 9px;
     border-radius: 6px;
@@ -328,12 +328,13 @@
   .card {
     background: var(--surface);
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
   }
   .card[data-empty="true"] { display: none; }
   .card-head {
-    padding: 8px 12px;
+    padding: 9px 13px;
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -341,6 +342,47 @@
     color: var(--muted);
     background: var(--surface-2);
     border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-count {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: rgba(128, 128, 128, 0.16);
+    color: var(--muted);
+  }
+  .code-pill.direct {
+    border-color: var(--home);
+    color: var(--home);
+  }
+  .kind-badge {
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .kind-badge.direct-url {
+    border-color: var(--home);
+    background: var(--home-bg);
+    color: var(--home);
+  }
+  .kind-badge.vomnibar-cmd {
+    border-color: var(--ask);
+    background: var(--ask-bg);
+    color: var(--ask);
+  }
+  .kind-badge.action {
+    border-color: var(--search);
+    background: var(--search-bg);
+    color: var(--search);
   }
   .row {
     display: flex;
@@ -515,22 +557,28 @@
     <div id="mapForm" class="form-card" hidden>
       <div id="mapFormTitle" class="form-title">Yeni Site Kısayolu Ekle</div>
       <div class="form-grid">
+        <label>Tür
+          <select id="mfKind">
+            <option value="engine">Arama Motoru + Ana Sayfa</option>
+            <option value="direct-url">Doğrudan URL (openUrl)</option>
+          </select>
+        </label>
         <label>Tetikleyici (Ctrl+g + ...)
-          <input id="mfTrigger" type="text" placeholder="örn: ab, me, yt" autocomplete="off">
+          <input id="mfTrigger" type="text" placeholder="örn: ab, rt, me" autocomplete="off">
         </label>
         <label>Kod (keyword)
           <input id="mfKeyword" type="text" placeholder="örn: ab" autocomplete="off">
         </label>
         <label>Site Adı
-          <input id="mfLabel" type="text" placeholder="örn: Amazon Bestellung" autocomplete="off">
+          <input id="mfLabel" type="text" placeholder="örn: RA2 · tryhard12" autocomplete="off">
         </label>
         <label>Kategori
-          <input id="mfCategory" type="text" placeholder="örn: Amazon, Google, Diğer" autocomplete="off">
+          <input id="mfCategory" type="text" placeholder="örn: Games / RA2, Amazon" autocomplete="off">
         </label>
-        <label class="span-2">Arama URL (%s ile)
+        <label>Arama URL (%s ile)
           <input id="mfSearchUrl" type="url" placeholder="https://example.com/search?q=%s" autocomplete="off">
         </label>
-        <label class="span-2">Ana Sayfa URL (blank=)
+        <label class="span-2">Ana Sayfa / Doğrudan URL
           <input id="mfBlankUrl" type="url" placeholder="https://example.com/" autocomplete="off">
         </label>
       </div>

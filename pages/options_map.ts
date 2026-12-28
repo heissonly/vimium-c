@@ -17,11 +17,15 @@ interface ParsedEngine {
   lineIndex: number
 }
 
+type ShortcutKind = "engine" | "direct-url" | "vomnibar-cmd" | "action"
+
 interface ShortcutItem {
+  kind: ShortcutKind
   trigger: string
   keyword: string
   searchUrl: string
   blankUrl: string
+  rawCommand: string
   label: string
   category: string
   hasMapping: boolean
@@ -29,7 +33,7 @@ interface ShortcutItem {
 }
 
 const STORE_FAVS = "vcMapFavs_v1"
-const DEFAULT_FAVS = ["gg", "ww", "yy", "tr", "aa", "map"]
+const DEFAULT_FAVS = ["gg", "ww", "yy", "tr", "aa", "map", "rt", "rh"]
 
 const parseRulesJson = (raw: string): Dict<SiteShortcutRule> => {
   const out: Dict<SiteShortcutRule> = Object.create(null)
@@ -66,6 +70,33 @@ const serializeRulesJson = (rules: Dict<SiteShortcutRule>): string => {
     }
   }
   return Object.keys(clean).length ? JSON.stringify(clean) : ""
+}
+
+const inferCategory = (urlOrCmd: string, trigger: string): string => {
+  const s = (urlOrCmd || "").toLowerCase()
+  if (s.includes("ra2.com") || s.includes(":8766") || s.includes(":8768") || trigger === "r") {
+    return "Games / RA2"
+  }
+  if (s.startsWith("chrome://") || s.startsWith("chrome-extension://")) {
+    return "Browser & Vimium"
+  }
+  if (s.includes("focusinput")) {
+    return "Sayfa & Araçlar"
+  }
+  if (s.includes("youtube.com")) { return "YouTube" }
+  if (s.includes("amazon.")) { return "Amazon" }
+  if (s.includes("google.")) { return "Google" }
+  if (s.includes("chatgpt.com")) { return "ChatGPT" }
+  return "Doğrudan Kısayollar"
+}
+
+const inferLabelFromUrl = (rawUrl: string, fallback: string): string => {
+  const u = rawUrl.trim()
+  const ra2m = (<RegExpOne> /ra2\.com\/user\/([^/?#]+)/i).exec(u)
+  if (ra2m && ra2m[1]) { return `RA2 · ${ra2m[1]}` }
+  if (u.includes(":8766/progress") || u.includes(":8768/")) { return "RA2 Match Tracker" }
+  if (u.includes("ra2.com/user/")) { return "RA2 Oyuncu Yer İmleri" }
+  return fallback
 }
 
 const parseSearchEnginesWithCats = (text: string): Map<string, ParsedEngine> => {
@@ -118,30 +149,104 @@ const parseSearchEnginesWithCats = (text: string): Map<string, ParsedEngine> => 
   return map
 }
 
-const parseKeyMappingsTriggers = (text: string): Array<{ trigger: string; keyword: string; comment: string }> => {
-  const list: Array<{ trigger: string; keyword: string; comment: string }> = []
+interface ParsedTriggerEntry {
+  kind: ShortcutKind
+  trigger: string
+  keyword: string
+  directUrl: string
+  rawCommand: string
+  comment: string
+}
+
+const parseKeyMappingsTriggers = (text: string): ParsedTriggerEntry[] => {
+  const list: ParsedTriggerEntry[] = []
   const seen: Dict<1> = Object.create(null)
   const lines = text.split("\n")
-  const openRe = <RegExpOne> /^run\s+<v-open>(\S+)\s+o2\?:<v-ask>\S+\s+(\S+)(?:\s+#\s*(.*))?$/
-  const askRe = <RegExpOne> /^run\s+<v-ask>(\S+)\s+Vomnibar\.activateInNewTab\s+.*keyword="([^"]+)"(?:\s+[^#]*)?(?:#\s*(.*))?$/
-  const openMap = new Map<string, { keyword: string; comment: string }>()
-  const askMap = new Map<string, { keyword: string; comment: string }>()
+  const openO2Re = <RegExpOne> /^run\s+<v-open>(\S+)\s+o2\?:<v-ask>\S+\s+(\S+)(?:\s+#\s*(.*))?$/
+  const askKwRe = <RegExpOne> /^run\s+<v-ask>(\S+)\s+Vomnibar\.activateInNewTab\s+.*keyword="([^"]+)"(?:\s+[^#]*)?(?:#\s*(.*))?$/
+  const openGenericRe = <RegExpOne> /^run\s+<v-open>(\S+)\s+(.+)$/
+  const openUrlRe = <RegExpOne> /^openUrl\s+.*url="([^"]+)"/
+  const vomnibarQueryRe = <RegExpOne> /^Vomnibar\.\S+\s+.*query="([^"]+)"/
+
+  const openMap = new Map<string, ParsedTriggerEntry>()
+  const askKwMap = new Map<string, { keyword: string; comment: string }>()
+
   for (const raw of lines) {
     const line = raw.trim()
     if (!line || line.startsWith("#")) { continue }
-    let m = openRe.exec(line)
-    if (m) { openMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() }); continue }
-    m = askRe.exec(line)
-    if (m) { askMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() }) }
+    let m = openO2Re.exec(line)
+    if (m) {
+      openMap.set(m[1], {
+        kind: "engine",
+        trigger: m[1],
+        keyword: m[2],
+        directUrl: "",
+        rawCommand: "",
+        comment: (m[3] || "").trim()
+      })
+      continue
+    }
+    m = askKwRe.exec(line)
+    if (m) {
+      askKwMap.set(m[1], { keyword: m[2], comment: (m[3] || "").trim() })
+      continue
+    }
+    m = openGenericRe.exec(line)
+    if (m) {
+      const trigger = m[1]
+      const body = m[2].trim()
+      let cmdPart = body, comment = ""
+      const hashIdx = body.indexOf(" #")
+      if (hashIdx > 0) {
+        cmdPart = body.slice(0, hashIdx).trim()
+        comment = body.slice(hashIdx + 2).trim()
+      }
+      const um = openUrlRe.exec(cmdPart)
+      if (um && um[1]) {
+        openMap.set(trigger, {
+          kind: "direct-url",
+          trigger,
+          keyword: trigger,
+          directUrl: um[1],
+          rawCommand: cmdPart,
+          comment
+        })
+      } else {
+        const qm = vomnibarQueryRe.exec(cmdPart)
+        openMap.set(trigger, {
+          kind: qm ? "vomnibar-cmd" : "action",
+          trigger,
+          keyword: trigger,
+          directUrl: qm ? qm[1] : "",
+          rawCommand: cmdPart,
+          comment
+        })
+      }
+    }
   }
+
   openMap.forEach((info, trigger) => {
-    const ask = askMap.get(trigger)
-    const kw = ask && ask.keyword !== info.keyword ? ask.keyword : info.keyword
+    if (info.kind === "engine") {
+      const ask = askKwMap.get(trigger)
+      if (ask) {
+        if (ask.keyword && ask.keyword !== info.keyword) { info.keyword = ask.keyword }
+        if (!info.comment && ask.comment) { info.comment = ask.comment }
+      }
+    }
     seen[trigger] = 1
-    list.push({ trigger, keyword: kw, comment: info.comment || (ask ? ask.comment : "") })
+    list.push(info)
   })
-  askMap.forEach((info, trigger) => {
-    if (!seen[trigger]) { list.push({ trigger, keyword: info.keyword, comment: info.comment }) }
+  askKwMap.forEach((info, trigger) => {
+    if (!seen[trigger]) {
+      list.push({
+        kind: "engine",
+        trigger,
+        keyword: info.keyword,
+        directUrl: "",
+        rawCommand: "",
+        comment: info.comment
+      })
+    }
   })
   return list
 }
@@ -240,6 +345,26 @@ const upsertKeyMappingInText = (text: string, oldTrigger: string, newTrigger: st
   return lines.join("\n")
 }
 
+const upsertDirectUrlMappingInText = (text: string, oldTrigger: string, newTrigger: string
+    , url: string, label: string): string => {
+  const comment = label.trim() ? ` #${label.trim()}` : ""
+  const openLine = `run <v-open>${newTrigger} openUrl url="${url}" reuse="newtab"${comment}`
+  const askLine = `run <v-ask>${newTrigger} openUrl url="${url}" reuse="newtab"${comment}`
+
+  let lines = text.split("\n")
+  const matchTrig = oldTrigger ? `(?:${escapeRe(oldTrigger)}|${escapeRe(newTrigger)})` : escapeRe(newTrigger)
+  const anyRe = new RegExp(`^\\s*run\\s+<(?:v-open|v-home|v-ask)>${matchTrig}\\s+`)
+  const firstIdx = lines.findIndex(l => anyRe.test(l))
+  lines = lines.filter(l => !anyRe.test(l))
+  if (firstIdx >= 0 && firstIdx <= lines.length) {
+    lines.splice(firstIdx, 0, openLine, askLine)
+  } else {
+    if (lines.length && lines[lines.length - 1].trim() !== "") { lines.push("") }
+    lines.push(openLine, askLine)
+  }
+  return lines.join("\n")
+}
+
 const removeKeyMappingFromText = (text: string, trigger: string): string => {
   if (!trigger) { return text }
   const re = new RegExp(`^\\s*run\\s+<(?:v-open|v-home|v-ask)>${escapeRe(trigger)}\\s+`)
@@ -255,6 +380,7 @@ const runMapPage = async (): Promise<void> => {
   const addBtn = $<HTMLButtonElement>("#mapAddBtn")
   const formEl = $<HTMLElement>("#mapForm")
   const formTitle = $<HTMLElement>("#mapFormTitle")
+  const mfKind = $<HTMLSelectElement>("#mfKind")
   const mfTrigger = $<HTMLInputElement>("#mfTrigger")
   const mfKeyword = $<HTMLInputElement>("#mfKeyword")
   const mfLabel = $<HTMLInputElement>("#mfLabel")
@@ -276,7 +402,7 @@ const runMapPage = async (): Promise<void> => {
 
   let defaults: SettingsNS.SettingsWithDefaults
   let cache: Partial<SettingsNS.SettingsWithDefaults>
-  let editing: { trigger: string; keyword: string } | null = null
+  let editing: { trigger: string; keyword: string; kind: ShortcutKind } | null = null
   let kwTouched = false
   let statusTimer = 0
 
@@ -327,19 +453,37 @@ const runMapPage = async (): Promise<void> => {
     const items: ShortcutItem[] = []
 
     for (const t of triggers) {
-      const eng = engines.get(t.keyword)
-      usedKw[t.keyword] = 1
-      if (eng) { for (const a of eng.aliases) { usedKw[a] = 1 } }
-      items.push({
-        trigger: t.trigger,
-        keyword: t.keyword,
-        searchUrl: eng ? eng.searchUrl : "",
-        blankUrl: eng ? eng.blankUrl : "",
-        label: t.comment || (eng ? eng.label : "") || t.keyword,
-        category: eng ? eng.category : "Diğer",
-        hasMapping: true,
-        hasEngine: !!eng
-      })
+      if (t.kind === "engine") {
+        const eng = engines.get(t.keyword)
+        usedKw[t.keyword] = 1
+        if (eng) { for (const a of eng.aliases) { usedKw[a] = 1 } }
+        items.push({
+          kind: "engine",
+          trigger: t.trigger,
+          keyword: t.keyword,
+          searchUrl: eng ? eng.searchUrl : "",
+          blankUrl: eng ? eng.blankUrl : "",
+          rawCommand: "",
+          label: t.comment || (eng ? eng.label : "") || t.keyword,
+          category: eng ? eng.category : inferCategory("", t.trigger),
+          hasMapping: true,
+          hasEngine: !!eng
+        })
+      } else {
+        const urlOrCmd = t.directUrl || t.rawCommand
+        items.push({
+          kind: t.kind,
+          trigger: t.trigger,
+          keyword: t.trigger,
+          searchUrl: "",
+          blankUrl: t.directUrl,
+          rawCommand: t.rawCommand,
+          label: t.comment || inferLabelFromUrl(urlOrCmd, t.trigger),
+          category: inferCategory(urlOrCmd, t.trigger),
+          hasMapping: true,
+          hasEngine: false
+        })
+      }
     }
     const seenLines: Dict<1> = Object.create(null)
     engines.forEach(eng => {
@@ -348,10 +492,12 @@ const runMapPage = async (): Promise<void> => {
       seenLines[lk] = 1
       if (eng.aliases.some(a => !!usedKw[a])) { return }
       items.push({
+        kind: "engine",
         trigger: "",
         keyword: eng.keyword,
         searchUrl: eng.searchUrl,
         blankUrl: eng.blankUrl,
+        rawCommand: "",
         label: eng.label || eng.keyword,
         category: eng.category,
         hasMapping: false,
@@ -374,14 +520,24 @@ const runMapPage = async (): Promise<void> => {
     void saveKey("siteShortcutRules", serializeRulesJson(rules))
   }
 
+  const syncFormKindFields = (): void => {
+    const isDirect = mfKind.value === "direct-url"
+    mfKeyword.disabled = isDirect
+    mfSearchUrl.disabled = isDirect
+    mfReuse.disabled = isDirect
+    mfReload.disabled = isDirect || !mfReuse.checked
+    mfFocus.disabled = isDirect
+  }
+
   const openForm = (item: ShortcutItem | null): void => {
     mfError.textContent = ""
     const rules = parseRulesJson(getVal("siteShortcutRules") || "")
     const globalFocus = !!getVal("siteShortcutFocusHome")
     if (item) {
-      editing = { trigger: item.trigger, keyword: item.keyword }
+      editing = { trigger: item.trigger, keyword: item.keyword, kind: item.kind }
       kwTouched = true
-      formTitle.textContent = `Kısayolu Düzenle (${item.keyword})`
+      formTitle.textContent = `Kısayolu Düzenle (${item.trigger || item.keyword})`
+      mfKind.value = item.kind === "direct-url" ? "direct-url" : "engine"
       mfTrigger.value = item.trigger
       mfKeyword.value = item.keyword
       mfLabel.value = item.label
@@ -391,12 +547,12 @@ const runMapPage = async (): Promise<void> => {
       const r = rules[item.keyword]
       mfReuse.checked = !!(r && r.reuse)
       mfReload.checked = !!(r && r.reuse && r.reload)
-      mfReload.disabled = !mfReuse.checked
       mfFocus.checked = r && typeof r.focus === "boolean" ? r.focus : globalFocus
     } else {
       editing = null
       kwTouched = false
       formTitle.textContent = "Yeni Site Kısayolu Ekle"
+      mfKind.value = "engine"
       mfTrigger.value = ""
       mfKeyword.value = ""
       mfLabel.value = ""
@@ -405,9 +561,9 @@ const runMapPage = async (): Promise<void> => {
       mfBlankUrl.value = ""
       mfReuse.checked = false
       mfReload.checked = false
-      mfReload.disabled = true
       mfFocus.checked = globalFocus
     }
+    syncFormKindFields()
     formEl.hidden = false
     mfTrigger.focus()
   }
@@ -497,7 +653,12 @@ const runMapPage = async (): Promise<void> => {
       card.className = "card"
       const head = document.createElement("div")
       head.className = "card-head"
-      head.textContent = catName
+      const titleSpan = document.createElement("span")
+      titleSpan.textContent = catName
+      const cntSpan = document.createElement("span")
+      cntSpan.className = "card-count"
+      cntSpan.textContent = "" + groupItems.length
+      head.append!(titleSpan, cntSpan)
       card.appendChild(head)
 
       for (const item of groupItems) {
@@ -509,7 +670,7 @@ const runMapPage = async (): Promise<void> => {
 
         const row = document.createElement("div")
         row.className = "row"
-        row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl}`.toLowerCase())
+        row.setAttribute("data-key", `${item.trigger} ${item.keyword} ${item.label} ${catName} ${item.searchUrl} ${item.blankUrl} ${item.rawCommand}`.toLowerCase())
 
         const starBtn = document.createElement("button")
         starBtn.type = "button"
@@ -525,7 +686,7 @@ const runMapPage = async (): Promise<void> => {
         }
 
         const codeEl = document.createElement("span")
-        codeEl.className = "code-pill"
+        codeEl.className = "code-pill" + (item.kind !== "engine" ? " direct" : "")
         codeEl.textContent = item.trigger || item.keyword
         if (item.trigger && item.trigger !== item.keyword) {
           codeEl.title = `Kod: ${item.keyword}`
@@ -538,57 +699,69 @@ const runMapPage = async (): Promise<void> => {
         nameEl.textContent = item.label
         const urlEl = document.createElement("div")
         urlEl.className = "site-url"
-        urlEl.textContent = (item.blankUrl || item.searchUrl).replace(<RegExpOne> /^https?:\/\/(www\.)?/, "")
-        urlEl.title = [item.searchUrl ? `Arama: ${item.searchUrl}` : "", item.blankUrl ? `Ana sayfa: ${item.blankUrl}` : ""]
+        const displayTarget = item.blankUrl || item.searchUrl || item.rawCommand
+        urlEl.textContent = displayTarget.replace(<RegExpOne> /^https?:\/\/(www\.)?/, "")
+        urlEl.title = [item.searchUrl ? `Arama: ${item.searchUrl}` : "", item.blankUrl ? `URL: ${item.blankUrl}` : "", item.rawCommand ? `Komut: ${item.rawCommand}` : ""]
             .filter(Boolean).join("\n")
         infoEl.append!(nameEl, urlEl)
 
         const toggles = document.createElement("div")
         toggles.className = "toggles"
 
-        const makePill = (text: string, checked: boolean, disabled: boolean, activeCls: string, title: string
-            , onChange: (val: boolean, lbl: HTMLLabelElement) => void) => {
-          const lbl = document.createElement("label")
-          lbl.className = "pill-toggle" + (checked ? " " + activeCls : "") + (disabled ? " disabled" : "")
-          lbl.title = title
-          const cb = document.createElement("input")
-          cb.type = "checkbox"
-          cb.checked = checked
-          cb.disabled = disabled
-          cb.onchange = (): void => {
-            lbl.classList.toggle(activeCls, cb.checked)
-            onChange(cb.checked, lbl)
+        if (item.kind === "engine") {
+          const makePill = (text: string, checked: boolean, disabled: boolean, activeCls: string, title: string
+              , onChange: (val: boolean, lbl: HTMLLabelElement) => void) => {
+            const lbl = document.createElement("label")
+            lbl.className = "pill-toggle" + (checked ? " " + activeCls : "") + (disabled ? " disabled" : "")
+            lbl.title = title
+            const cb = document.createElement("input")
+            cb.type = "checkbox"
+            cb.checked = checked
+            cb.disabled = disabled
+            cb.onchange = (): void => {
+              lbl.classList.toggle(activeCls, cb.checked)
+              onChange(cb.checked, lbl)
+            }
+            const sp = document.createElement("span")
+            sp.textContent = text
+            lbl.append!(cb, sp)
+            return { lbl, cb }
           }
-          const sp = document.createElement("span")
-          sp.textContent = text
-          lbl.append!(cb, sp)
-          return { lbl, cb }
-        }
 
-        const reloadObj = makePill("Yenile", isReload, !isReuse, "active-reload", "Açık sekmeye geçince yenile"
-            , (val) => { updateRule(item.keyword, { reuse: true, reload: val }) })
-        const reuseObj = makePill("Sekme", isReuse, false, "active-reuse", "Space ile açık sekmeye geç"
-            , (val) => {
-              reloadObj.cb.disabled = !val
-              reloadObj.lbl.classList.toggle("disabled", !val)
-              if (!val) {
-                reloadObj.cb.checked = false
-                reloadObj.lbl.classList.remove("active-reload")
-              }
-              updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
-            })
-        const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
-            , (val) => { updateRule(item.keyword, { focus: val }) })
-        toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+          const reloadObj = makePill("Yenile", isReload, !isReuse, "active-reload", "Açık sekmeye geçince yenile"
+              , (val) => { updateRule(item.keyword, { reuse: true, reload: val }) })
+          const reuseObj = makePill("Sekme", isReuse, false, "active-reuse", "Space ile açık sekmeye geç"
+              , (val) => {
+                reloadObj.cb.disabled = !val
+                reloadObj.lbl.classList.toggle("disabled", !val)
+                if (!val) {
+                  reloadObj.cb.checked = false
+                  reloadObj.lbl.classList.remove("active-reload")
+                }
+                updateRule(item.keyword, { reuse: val, reload: val ? reloadObj.cb.checked : false })
+              })
+          const focusObj = makePill("Odak", isFocus, false, "active-focus", "Ana sayfa açılınca arama kutusuna odaklan"
+              , (val) => { updateRule(item.keyword, { focus: val }) })
+          toggles.append!(reuseObj.lbl, reloadObj.lbl, focusObj.lbl)
+        } else {
+          const badge = document.createElement("span")
+          badge.className = "kind-badge " + item.kind
+          badge.textContent = item.kind === "direct-url" ? "DIRECT URL"
+              : item.kind === "vomnibar-cmd" ? "BOOKMARKS" : "ACTION"
+          toggles.appendChild(badge)
+        }
 
         const actions = document.createElement("div")
         actions.className = "row-actions"
-        const editBtn = document.createElement("button")
-        editBtn.type = "button"
-        editBtn.className = "icon-btn"
-        editBtn.textContent = "✎"
-        editBtn.title = "Düzenle"
-        editBtn.onclick = (): void => { openForm(item) }
+        if (item.kind === "engine" || item.kind === "direct-url") {
+          const editBtn = document.createElement("button")
+          editBtn.type = "button"
+          editBtn.className = "icon-btn"
+          editBtn.textContent = "✎"
+          editBtn.title = "Düzenle"
+          editBtn.onclick = (): void => { openForm(item) }
+          actions.appendChild(editBtn)
+        }
 
         const delBtn = document.createElement("button")
         delBtn.type = "button"
@@ -609,7 +782,7 @@ const runMapPage = async (): Promise<void> => {
             render()
           })()
         }
-        actions.append!(editBtn, delBtn)
+        actions.appendChild(delBtn)
 
         row.append!(starBtn, codeEl, infoEl, toggles, actions)
         card.appendChild(row)
@@ -635,7 +808,6 @@ const runMapPage = async (): Promise<void> => {
     applyFilter()
   }
 
-  // Load settings from background
   const [defRes, cacheRes] = await Promise.all([
     post_(kPgReq.settingsDefaults),
     post_(kPgReq.settingsCache)
@@ -643,7 +815,6 @@ const runMapPage = async (): Promise<void> => {
   defaults = defRes[0]
   cache = cacheRes
 
-  // Wire global controls
   gDelay.value = "" + getVal("siteShortcutDelaySeconds")
   gSpaceHome.checked = !!getVal("siteShortcutSpaceHome")
   gSelectedPrompt.checked = !!getVal("siteShortcutSelectedPrompt")
@@ -662,7 +833,7 @@ const runMapPage = async (): Promise<void> => {
     void saveKey("siteShortcutFocusHome", gFocusHome.checked).then(render)
   }
 
-  // Form events
+  mfKind.onchange = syncFormKindFields
   mfReuse.onchange = (): void => {
     mfReload.disabled = !mfReuse.checked
     if (!mfReuse.checked) { mfReload.checked = false }
@@ -674,12 +845,17 @@ const runMapPage = async (): Promise<void> => {
   addBtn.onclick = (): void => { openForm(null) }
   mfCancel.onclick = closeForm
   mfSave.onclick = (): void => {
+    const isDirect = mfKind.value === "direct-url"
     const trigger = mfTrigger.value.trim()
-    const keyword = mfKeyword.value.trim() || trigger
+    const keyword = isDirect ? trigger : (mfKeyword.value.trim() || trigger)
     const label = mfLabel.value.trim()
     const category = mfCategory.value.trim()
     const searchUrl = mfSearchUrl.value.trim()
     const blankUrl = mfBlankUrl.value.trim()
+    if (!trigger && isDirect) {
+      mfError.textContent = "Doğrudan URL için tetikleyici boş olamaz."
+      return
+    }
     if (!keyword || (<RegExpOne> /\s/).test(keyword)) {
       mfError.textContent = "Kod (keyword) boş olamaz ve boşluk içeremez."
       return
@@ -688,29 +864,38 @@ const runMapPage = async (): Promise<void> => {
       mfError.textContent = "Tetikleyici boşluk içeremez."
       return
     }
-    if (!searchUrl && !blankUrl) {
+    if (isDirect && !blankUrl) {
+      mfError.textContent = "Doğrudan URL için Ana Sayfa URL alanını doldurmalısın."
+      return
+    }
+    if (!isDirect && !searchUrl && !blankUrl) {
       mfError.textContent = "En az bir Arama URL veya Ana Sayfa URL girmelisin."
       return
     }
     void (async (): Promise<void> => {
       const oldKw = editing ? editing.keyword : keyword
       const oldTrig = editing ? editing.trigger : trigger
-      const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
-      await saveKey("searchEngines", newSe)
-      if (trigger) {
-        const newKm = upsertKeyMappingInText(getVal("keyMappings") || "", oldTrig, trigger, keyword, label)
+      if (isDirect) {
+        const newKm = upsertDirectUrlMappingInText(getVal("keyMappings") || "", oldTrig, trigger, blankUrl, label)
         await saveKey("keyMappings", newKm)
-      } else if (oldTrig) {
-        await saveKey("keyMappings", removeKeyMappingFromText(getVal("keyMappings") || "", oldTrig))
+      } else {
+        const newSe = upsertEngineInText(getVal("searchEngines") || "", oldKw, keyword, searchUrl, blankUrl, label, category)
+        await saveKey("searchEngines", newSe)
+        if (trigger) {
+          const newKm = upsertKeyMappingInText(getVal("keyMappings") || "", oldTrig, trigger, keyword, label)
+          await saveKey("keyMappings", newKm)
+        } else if (oldTrig) {
+          await saveKey("keyMappings", removeKeyMappingFromText(getVal("keyMappings") || "", oldTrig))
+        }
+        const r = parseRulesJson(getVal("siteShortcutRules") || "")
+        if (editing && editing.keyword !== keyword) { delete r[editing.keyword] }
+        r[keyword] = {
+          reuse: mfReuse.checked,
+          reload: mfReuse.checked && mfReload.checked,
+          focus: mfFocus.checked
+        }
+        await saveKey("siteShortcutRules", serializeRulesJson(r))
       }
-      const r = parseRulesJson(getVal("siteShortcutRules") || "")
-      if (editing && editing.keyword !== keyword) { delete r[editing.keyword] }
-      r[keyword] = {
-        reuse: mfReuse.checked,
-        reload: mfReuse.checked && mfReload.checked,
-        focus: mfFocus.checked
-      }
-      await saveKey("siteShortcutRules", serializeRulesJson(r))
       closeForm()
       render()
     })()
