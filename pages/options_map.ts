@@ -922,6 +922,16 @@ const runMapPage = async (): Promise<void> => {
 
   filterEl.oninput = applyFilter
   window.addEventListener("hashchange", applyIncoming)
+  const rt = (globalThis as { chrome?: { runtime?: { onMessage?: { addListener: (fn: (msg: { name?: string }, _sender: unknown, sendResponse: (r: boolean) => void) => void) => void } } } }).chrome?.runtime
+  if (rt && rt.onMessage) {
+    rt.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg && msg.name === "focusMapSearch") {
+        filterEl.focus()
+        filterEl.select()
+        sendResponse(true)
+      }
+    })
+  }
   render()
   applyIncoming()
 }

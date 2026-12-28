@@ -228,6 +228,9 @@ const focusSearchInPage = (): boolean => {
   return false
 }
 
+const isFocusableUrl = (u: string): boolean => u.startsWith("https:") || u.startsWith("http:")
+    || u.includes("/pages/shortcuts_map.html")
+
 const focusSearchWhenReady = (tabId: number): void => {
   const until = Date.now() + 20000
   const retry = (): void => { Date.now() < until && setTimeout(waitForTab, 400) }
@@ -235,6 +238,12 @@ const focusSearchWhenReady = (tabId: number): void => {
     tabsGet(tabId, (tab): void => {
       if (runtimeError_() || !tab) { return }
       if (!tab.active || tab.status !== "complete") { retry(); return }
+      if (getTabUrl(tab).includes("/pages/shortcuts_map.html")) {
+        browser_.runtime.sendMessage({ name: "focusMapSearch", tabId }, (resp): void => {
+          if (runtimeError_() || !resp) { retry() }
+        })
+        return
+      }
       if (Build.MV3) {
         browser_.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: focusSearchInPage }, results => {
           const failed = runtimeError_()
@@ -1015,7 +1024,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
     ;(opts as { reuseSite?: boolean; reloadSite?: boolean }).reloadSite = !!shortcutRule.reload
   }
   if (request.x && shouldFocusHome && !isAmazonHelpFlow(url)
-      && (url.startsWith("https:") || url.startsWith("http:"))) { opts.focusSearch = true }
+      && isFocusableUrl(url)) { opts.focusSearch = true }
   if (isWeb && request.n && (request.n as CmdOptions[kFgCmd.autoOpen]).copied === false
       && rawKeyword && searchEngines_.map.has(rawKeyword)
       && ((request.n as CmdOptions[kFgCmd.autoOpen]).homeOnly || !url.trim()
@@ -1030,7 +1039,7 @@ export const openUrlReq = (request: FgReq[kFgReq.openUrl], port?: Port | null): 
       opts.url_f = shortcutHome
       opts.opener = o2.o !== false
       if (shouldFocusHome && !isAmazonHelpFlow(shortcutHome)
-          && (shortcutHome.startsWith("https:") || shortcutHome.startsWith("http:"))) {
+          && isFocusableUrl(shortcutHome)) {
         opts.focusSearch = true
       }
     } else {
