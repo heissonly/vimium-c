@@ -18,12 +18,13 @@ import {
 } from "./insert"
 import { keyIsDown as scroll_keyIsDown, onScrolls, scrollTick } from "./scroller"
 import { catchAsyncErrorSilently, evIDC_cr, lastHovered_, set_evIDC_cr, unhover_async } from "./async_dispatcher"
-import { hudHide } from "./hud"
+import { hudHide, hudShow } from "./hud"
 
 let passKeys: Set<string> | "" | null = null
 let isPassKeysReversed = false
 let mapKeyTypes = kMapKey.NONE
 let mappedKeys: SafeDict<string> | null = null
+let shortcutHints: SafeDict<string> | null = null
 let keyFSM: KeyFSM
 let currentKeys: string
 let curKeyTimestamp: number
@@ -54,6 +55,56 @@ export function set_isPassKeysReversed (_newPKReversed: boolean): void { isPassK
 export function set_keyFSM (_newKeyFSM: KeyFSM): KeyFSM { return keyFSM = _newKeyFSM }
 export function set_mapKeyTypes (_newMapKeyTypes: kMapKey): void { mapKeyTypes = _newMapKeyTypes }
 export function set_mappedKeys (_newMappedKeys: typeof mappedKeys): void { mappedKeys = _newMappedKeys }
+export function set_shortcutHints (_newHints: SafeDict<string> | null): void { shortcutHints = _newHints }
+
+const collectHintsFromNode = (node: KeyFSM | ReadonlyChildKeyFSM, prefix: string, out: string[], limit: number): void => {
+  for (const k in node) {
+    if (out.length >= limit) { return }
+    const val = (node as Dict<KeyAction | ReadonlyChildKeyFSM>)[k]
+    const nextCode = prefix + k
+    if (val === KeyAction.cmd) {
+      out.push(nextCode)
+    } else if (val && typeof val === "object") {
+      collectHintsFromNode(val, nextCode, out, limit)
+    }
+  }
+}
+
+export const formatPrefixHint = (): string => {
+  if (!nextKeys || (!currentKeys.startsWith("<v-open>") && !currentKeys.startsWith("<v-home>"))) { return "" }
+  const isHome = currentKeys.startsWith("<v-home>")
+  const label = isHome ? "Ctrl+Shift+G" : "Ctrl+G"
+  const typed = currentKeys.slice(8)
+  const parts: string[] = []
+  if (!typed) {
+    for (const k in nextKeys) {
+      if (parts.length >= 9) { break }
+      const val = (nextKeys as Dict<KeyAction | ReadonlyChildKeyFSM>)[k]
+      if (val === KeyAction.cmd) {
+        const desc = shortcutHints && shortcutHints[k]
+        parts.push(desc ? `${k}: ${desc}` : k)
+      } else if (val && typeof val === "object") {
+        const leaves: string[] = []
+        collectHintsFromNode(val, k, leaves, 1)
+        const desc = leaves[0] && shortcutHints && shortcutHints[leaves[0]]
+        parts.push(desc ? `${k}… ${desc}` : `${k}…`)
+      }
+    }
+    return `${label} ›  ${parts.join("  ·  ")}`
+  }
+  const codes: string[] = []
+  collectHintsFromNode(nextKeys, typed, codes, 9)
+  for (const code of codes) {
+    const desc = shortcutHints && shortcutHints[code]
+    parts.push(desc ? `${code}: ${desc}` : code)
+  }
+  return parts.length ? `${label} ${typed}  →  ${parts.join("  |  ")}` : `${label} ${typed}`
+}
+
+const showPrefixHint = (): void => {
+  const text = formatPrefixHint()
+  text && hudShow(kTip.raw, text)
+}
 export function set_currentKeys (_newCurrentKeys: string): void { currentKeys = _newCurrentKeys }
 export function set_maybeEscIsHidden_ff (_isEsc: 0): void { maybeEscIsHidden_ff = _isEsc }
 
@@ -136,6 +187,7 @@ export const checkKey = ((event: HandlerNS.Event, key: string
       prevent_(event.e)
       runtime_port || runtimeConnect()
     }
+    hudHide()
     post_({ H: kFgReq.key, k: currentKeys, l: event.i, e: getElDesc_(raw_insert_lock) });
     esc!(HandlerResult.Prevent);
     isCmdTriggered = event.i || kKeyCode.True
@@ -145,7 +197,9 @@ export const checkKey = ((event: HandlerNS.Event, key: string
       nextKeys = safer(j)
       if (isVirtual) {
         replaceOrSuppressMost_(kHandler.onTopNormal, /*#__NOINLINE__*/ checkKeyOnTop)
-        hudHide()
+        showPrefixHint()
+      } else if (currentKeys.startsWith("<v-open>") || currentKeys.startsWith("<v-home>")) {
+        showPrefixHint()
       } else if (event.c === MODIFIER && currentKeys === key2) {
         curKeyTimestamp -= GlobalConsts.KeySequenceTimeout - GlobalConsts.ModifierKeyTimeout
         result = HandlerResult.Nothing

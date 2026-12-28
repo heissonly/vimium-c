@@ -1,5 +1,6 @@
 import {
   bgIniting_, CONST_, os_, keyFSM_, keyToCommandMap_, mappedKeyRegistry_, mappedKeyTypes_, omniPayload_,
+  shortcutHints_, set_shortcutHints_,
   OnChrome, OnEdge, OnFirefox, OnOther_, set_keyFSM_, set_keyToCommandMap_, set_mappedKeyRegistry_, set_mappedKeyTypes_,
   settingsCache_, updateHooks_, CurCVer_, CurFFVer_
 } from "./store"
@@ -444,8 +445,8 @@ const parseKeyMappings_ = (wholeMappings: string): void => {
         }
       }
     }
+    builtinOffset_ = registry.size
     if (builtinToAdd !== 0) {
-      builtinOffset_ = registry.size
       builtinToAdd || (builtinToAdd = defaultKeyMappings_.split(" "))
       for (_len = builtinToAdd.length, _i = 0; _i < _len; _i += 2) {
         registry.has(builtinToAdd[_i]) ||
@@ -912,8 +913,45 @@ const upgradeKeyMappings = (value: string): void => {
   }
 }
 
+const parseShortcutHints_ = (raw: string): SafeDict<string> | null => {
+  const hints = BgUtils_.safeObj_<string>()
+  let count = 0
+  const lines = (raw || "").split("\n")
+  const openRe = <RegExpOne> /^run\s+<v-open>(\S+)\s+(.+)$/
+  const urlRe = <RegExpOne> /url="([^"]+)"/
+  const ra2Re = <RegExpOne> /ra2\.com\/user\/([^/?#]+)/i
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line || line[0] === "#") { continue }
+    const m = openRe.exec(line)
+    if (!m) { continue }
+    const code = m[1], body = m[2].trim()
+    let label = ""
+    const hashIdx = body.indexOf(" #")
+    if (hashIdx > 0) {
+      label = body.slice(hashIdx + 2).trim()
+    } else {
+      const um = urlRe.exec(body)
+      if (um && um[1]) {
+        const rm = ra2Re.exec(um[1])
+        label = rm ? rm[1] : um[1].includes(":8766") ? "RA2 Tracker" : um[1].replace(<RegExpOne> /^https?:\/\/(www\.)?/, "").slice(0, 20)
+      } else if (body.includes("activateBookmarks")) {
+        label = "bookmarks"
+      } else if (body.includes("focusInput")) {
+        label = "search box"
+      }
+    }
+    if (label) {
+      hints[code] = label.length > 22 ? label.slice(0, 21) + "…" : label
+      count++
+    }
+  }
+  return count ? hints : null
+}
+
 if (bgIniting_ & BackendHandlersNS.kInitStat.settings) {
   populateKeyMap_(settingsCache_.keyMappings)
+  set_shortcutHints_(parseShortcutHints_(settingsCache_.keyMappings))
   if (!OnEdge && Build.OS & kBOS.MAC && (Build.OS === kBOS.MAC as number || !os_)) {
     visualKeys_["m-s-c"] = VisualAction.YankRichText
   }
@@ -922,11 +960,13 @@ if (bgIniting_ & BackendHandlersNS.kInitStat.settings) {
 updateHooks_.keyMappings = (value: string | null): void => {
   const oldMappedKeys = mappedKeyRegistry_, oldOmniMapKeys = omniPayload_.m, oldFSM = keyFSM_
   populateKeyMap_(value)
+  set_shortcutHints_(parseShortcutHints_(value || ""))
   const f = JSON.stringify, curMapped = mappedKeyRegistry_, curOmniMapped = omniPayload_.m,
   updatesInKeyFSM = !!oldFSM && f(keyFSM_) !== f(oldFSM),
   updatesInMappedKeys = oldMappedKeys ? !curMapped || f(oldMappedKeys) !== f(curMapped) : !!oldFSM && !!curMapped;
-  (updatesInMappedKeys || updatesInKeyFSM) && settings_.broadcast_({
-    N: kBgReq.keyFSM, m: mappedKeyRegistry_, t: mappedKeyTypes_, k: updatesInKeyFSM ? keyFSM_ : null,
+  (updatesInMappedKeys || updatesInKeyFSM || true) && settings_.broadcast_({
+    N: kBgReq.keyFSM, m: mappedKeyRegistry_, t: mappedKeyTypes_, h: shortcutHints_,
+    k: updatesInKeyFSM ? keyFSM_ : null,
     v: BgUtils_.nextConfUpdate(0)
   });
   if (oldOmniMapKeys ? !curOmniMapped || f(oldOmniMapKeys) !== f(curOmniMapped) : curOmniMapped) {

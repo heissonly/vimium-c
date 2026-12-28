@@ -123,6 +123,7 @@ interface BgReq {
     /** mappedKeys */ m: SafeDict<string> | null;
     /** keyFSM */ k: KeyFSM;
     /** mappedKeyTypes */ t: kMapKey;
+    /** shortcutHints */ h?: SafeDict<string> | null;
   } & ConfVersionReq
   [kBgReq.injectorRun]: {
     /** task */ t: InjectorTask;
@@ -139,6 +140,7 @@ interface BgReq {
     /** mappedKeys */ m: SafeDict<string> | null;
     /** keyMap */ k: KeyFSM | null;
     /** mappedKeyTypes */ t: kMapKey;
+    /** shortcutHints */ h?: SafeDict<string> | null;
   } & ConfVersionReq
   [kBgReq.showHUD]: {
     /** kTip */ k?: kTip | 0

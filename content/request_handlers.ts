@@ -23,7 +23,7 @@ import {
 import { hudTip, hud_box } from "./hud"
 import {
   currentKeys, mappedKeys, set_keyFSM, anyClickHandler, onKeydown, onKeyup,
-  set_isPassKeysReversed, isPassKeysReversed, set_passKeys, set_mappedKeys, set_mapKeyTypes, keyFSM,
+  set_isPassKeysReversed, isPassKeysReversed, set_passKeys, set_mappedKeys, set_shortcutHints, set_mapKeyTypes, keyFSM,
 } from "./key_handler"
 import { HintManager, kSafeAllSelector, set_kSafeAllSelector } from "./link_hints"
 import { dispatchMark } from "./marks"
@@ -209,6 +209,7 @@ set_requestHandlers([
     safer(set_keyFSM(request.k || keyFSM))
     set_mapKeyTypes(request.t)
     set_mappedKeys(request.m)
+    request.h !== void 0 && set_shortcutHints(request.h)
     mappedKeys && safer(mappedKeys)
     set_confVersion(request.v)
     esc!(HandlerResult.Nothing) // so that passNextKey#normal refreshes nextKeys to the new keyFSM

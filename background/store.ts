@@ -130,6 +130,7 @@ export let keyFSM_: KeyFSM | null = null
 export let mappedKeyRegistry_: SafeDict<string> | null = null
 export let keyToCommandMap_: Map<string, CommandsNS.Item>
 export let mappedKeyTypes_ = kMapKey.NONE
+export let shortcutHints_: SafeDict<string> | null = null
 export const innerClipboard_: ReadonlyMap<string, string> = new Map<string, string>()
 
 export let cKey: kKeyCode = kKeyCode.None
@@ -176,6 +177,7 @@ export const set_keyFSM_ = (_newKeyFSM: typeof keyFSM_): void => { keyFSM_ = _ne
 export const set_mappedKeyRegistry_ = (_newDict: typeof mappedKeyRegistry_): void => { mappedKeyRegistry_ = _newDict }
 export const set_keyToCommandMap_ = (_newMap: typeof keyToCommandMap_): void => { keyToCommandMap_ = _newMap }
 export const set_mappedKeyTypes_ = (_newTypes: typeof mappedKeyTypes_): void => { mappedKeyTypes_ = _newTypes }
+export const set_shortcutHints_ = (_newHints: SafeDict<string> | null): void => { shortcutHints_ = _newHints }
 export const set_cKey = (_newKey: kKeyCode): void => { cKey = _newKey }
 export const get_cOptions = <K extends keyof BgCmdOptions = kBgCmd.blank, Trust extends boolean = false> (
     ): (Trust extends true ? KnownOptions<K> : UnknownOptions<K>) & SafeObject => cOptions as any

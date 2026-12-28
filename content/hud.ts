@@ -8,7 +8,7 @@ import { allHints, isHintsActive, hintManager, setMode as setHintMode, hintMode_
 import { insert_global_, passAsNormal, raw_insert_lock, readonlyFocused_, set_readonlyFocused_ } from "./insert"
 import { visual_mode_name } from "./visual"
 import { find_box } from "./mode_find"
-import { currentKeys } from "./key_handler"
+import { currentKeys, formatPrefixHint } from "./key_handler"
 
 let tweenId: ValidIntervalID = TimerID.None, tweenStart = 0
 let box: HTMLDivElement | HTMLBodyElement | null = null
@@ -34,13 +34,13 @@ export const hudShow = (tid: kTip | HintMode, args?: Array<string | number> | st
   timer = TimerID.None
   embed || tweenId || (tweenId = interval_(tween, 40), tweenStart = getTime())
   if (box) {
-    toggleClass_s(box, "HL", 0)
+    toggleClass_s(box, "HL", text.length > 36 ? 1 : 0)
     if (embed || dom_opacity_) { $text.data = text }
     embed && toggleOpacity(1)
     return
   }
   box = createElement_(OnChrome && Build.MinCVer < BrowserVer.MinForcedColorsMode ? getBoxTagName_old_cr() : "div")
-  setClassName_s(box, "R HUD" + fgCache.d)
+  setClassName_s(box, "R HUD" + (text.length > 36 ? " HL" : "") + fgCache.d)
   appendNode_s(box, $text = new Text(text)) // lgtm [js/superfluous-trailing-arguments]
   if (!embed) {
     toggleOpacity(0)
@@ -79,7 +79,8 @@ export const hudHide = (info?: TimerType.fake | TimerType.noTimer | void): void 
   timer = TimerID.None
   opacity_ = 0; text = ""
   if (n && handler_stack[n - 1] === kHandler.onTopNormal) {
-      hudShow(kTip.onTopNormal, currentKeys)
+      const hint = formatPrefixHint()
+      hint ? hudShow(kTip.raw, hint) : hudShow(kTip.onTopNormal, currentKeys)
   } else if (!find_box && isHintsActive && !hintManager) {
       setHintMode(hintMode_)
   } else if (!find_box && visual_mode_name) {
